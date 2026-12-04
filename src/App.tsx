@@ -10,9 +10,11 @@ function App() {
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
-    fetch(`${import.meta.env.BASE_URL}data.json`)
+    fetch("/api/data")
       .then((response) => {
-        if (!response.ok) throw new Error("Could not load business card data");
+        if (!response.ok) {
+          throw new Error("Could not load business card data");
+        }
         return response.json();
       })
       .then((result: BusinessCardData) => {

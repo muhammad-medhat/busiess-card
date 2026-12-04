@@ -1,0 +1,445 @@
+interface Env {
+  ADMIN_PASSWORD: string;
+  SESSION_SECRET: string;
+  GITHUB_TOKEN: string;
+}
+
+const SESSION_DURATION = 24 * 60 * 60;
+// --
+const GITHUB_OWNER = "muhammad-medhat";
+const GITHUB_REPO = "business-card-data";
+const GITHUB_FILE = "data.json";
+
+function base64UrlEncode(bytes: Uint8Array): string {
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+
+  return btoa(binary)
+    .replace(/\+/g, "-")
+    .replace(/\//g, "_")
+    .replace(/=+$/, "");
+}
+
+function base64UrlDecode(value: string): Uint8Array {
+  const base64 = value.replace(/-/g, "+").replace(/_/g, "/");
+  const binary = atob(base64);
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
+async function sign(value: string, secret: string): Promise<Uint8Array> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+
+  return new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(value)),
+  );
+}
+
+async function verifySignature(
+  value: string,
+  signature: Uint8Array,
+  secret: string,
+): Promise<boolean> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["verify"],
+  );
+
+  return crypto.subtle.verify(
+    "HMAC",
+    key,
+    signature as BufferSource,
+    new TextEncoder().encode(value),
+  );
+}
+
+async function createSession(secret: string): Promise<string> {
+  const payload = {
+    expires: Math.floor(Date.now() / 1000) + SESSION_DURATION,
+    nonce: crypto.randomUUID(),
+  };
+
+  const encoded = base64UrlEncode(
+    new TextEncoder().encode(JSON.stringify(payload)),
+  );
+
+  const signature = await sign(encoded, secret);
+
+  return `${encoded}.${base64UrlEncode(signature)}`;
+}
+
+async function verifySession(token: string, secret: string): Promise<boolean> {
+  try {
+    const [payload, signature] = token.split(".");
+
+    if (!payload || !signature) return false;
+
+    const valid = await verifySignature(
+      payload,
+      base64UrlDecode(signature),
+      secret,
+    );
+
+    if (!valid) return false;
+
+    const session = JSON.parse(
+      new TextDecoder().decode(base64UrlDecode(payload)),
+    );
+
+    return (
+      typeof session.expires === "number" &&
+      session.expires > Math.floor(Date.now() / 1000)
+    );
+  } catch {
+    return false;
+  }
+}
+
+async function passwordsMatch(
+  supplied: string,
+  expected: string,
+): Promise<boolean> {
+  const encoder = new TextEncoder();
+
+  const [a, b] = await Promise.all([
+    crypto.subtle.digest("SHA-256", encoder.encode(supplied)),
+    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
+  ]);
+
+  const x = new Uint8Array(a);
+  const y = new Uint8Array(b);
+
+  let difference = 0;
+
+  for (let i = 0; i < x.length; i++) {
+    difference |= x[i] ^ y[i];
+  }
+
+  return difference === 0;
+}
+
+function jsonResponse(
+  data: object,
+  status = 200,
+  headers: HeadersInit = {},
+): Response {
+  return Response.json(data, { status, headers });
+}
+
+function getCookie(request: Request, name: string): string | null {
+  const cookies = request.headers.get("Cookie") || "";
+
+  const cookie = cookies
+    .split(";")
+    .map((item) => item.trim())
+    .find((item) => item.startsWith(`${name}=`));
+
+  return cookie ? cookie.substring(name.length + 1) : null;
+}
+
+async function getGitHubData(token: string): Promise<unknown> {
+  //....................... for debugging ......................................
+  const repoCheck = await fetch(
+    `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "BusinessCardWorker/1.0",
+      },
+    },
+  );
+
+  if (!repoCheck.ok) {
+    const details = await repoCheck.text();
+    throw new Error(
+      `Repository access failed: ${repoCheck.status} - ${details}`,
+    );
+  }
+
+  console.log("GitHub repository access confirmed!");
+  //.............................................................
+
+  const response = await fetch(
+    `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${GITHUB_FILE}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "BusinessCardWorker/1.0",
+      },
+    },
+  );
+
+  if (!response.ok) {
+    const errorDetails = await response.text();
+
+    console.error("GitHub API response:", errorDetails);
+
+    throw new Error(`GitHub API error: ${response.status} - ${errorDetails}`);
+  }
+
+  const file = (await response.json()) as {
+    content: string;
+    encoding: string;
+  };
+
+  if (file.encoding !== "base64") {
+    throw new Error("Unexpected GitHub file encoding");
+  }
+
+  const binary = atob(file.content.replace(/\s/g, ""));
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  const json = new TextDecoder().decode(bytes);
+
+  return JSON.parse(json);
+}
+async function updateGitHubData(token: string, data: unknown): Promise<void> {
+  const apiUrl = `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${GITHUB_FILE}`;
+
+  const headers = {
+    Authorization: `Bearer ${token}`,
+    Accept: "application/vnd.github+json",
+    "X-GitHub-Api-Version": "2022-11-28",
+    "User-Agent": "BusinessCardWorker/1.0",
+  };
+
+  // Get the current file SHA
+  const fileResponse = await fetch(apiUrl, { headers });
+
+  if (!fileResponse.ok) {
+    throw new Error(`GitHub file lookup failed: ${fileResponse.status}`);
+  }
+
+  const file = (await fileResponse.json()) as { sha: string };
+
+  // Convert JSON to UTF-8 Base64
+  const json = JSON.stringify(data, null, 2);
+  const bytes = new TextEncoder().encode(json);
+
+  let binary = "";
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+
+  const content = btoa(binary);
+
+  // Update the file on GitHub
+  const updateResponse = await fetch(apiUrl, {
+    method: "PUT",
+    headers: {
+      ...headers,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      message: "Update business card data",
+      content,
+      sha: file.sha,
+      branch: "main",
+    }),
+  });
+
+  if (!updateResponse.ok) {
+    const details = await updateResponse.text();
+    throw new Error(
+      `GitHub update failed: ${updateResponse.status} - ${details}`,
+    );
+  }
+}
+
+export default {
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url);
+    const cookieName = "business_card_session";
+
+    if (url.pathname === "/api/health" && request.method === "GET") {
+      return jsonResponse({
+        success: true,
+        message: "Business Card API is running!",
+      });
+    }
+
+    if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
+      return jsonResponse(
+        { success: false, message: "Server authentication is not configured" },
+        500,
+      );
+    }
+    // Get public business card data
+    if (url.pathname === "/api/data" && request.method === "GET") {
+      if (!env.GITHUB_TOKEN) {
+        return jsonResponse(
+          { success: false, message: "GitHub access is not configured" },
+          500,
+        );
+      }
+
+      try {
+        const data = await getGitHubData(env.GITHUB_TOKEN);
+
+        return Response.json(data, {
+          headers: {
+            "Cache-Control": "no-store",
+          },
+        });
+      } catch (error) {
+        console.error("Failed to load GitHub data:", error);
+
+        return jsonResponse(
+          { success: false, message: "Unable to load business card data" },
+          502,
+        );
+      }
+    }
+    // /---------------------------------------
+    // Update business card data (admin only)
+    if (url.pathname === "/api/data" && request.method === "PUT") {
+      // Verify request origin
+      if (request.headers.get("Origin") !== url.origin) {
+        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
+      }
+
+      // Verify admin session
+      const token = getCookie(request, cookieName);
+
+      if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
+        return jsonResponse({ success: false, message: "Unauthorized" }, 401);
+      }
+
+      try {
+        // Limit request size
+        const contentLength = Number(
+          request.headers.get("Content-Length") || 0,
+        );
+
+        if (contentLength > 100_000) {
+          return jsonResponse(
+            { success: false, message: "Request too large" },
+            413,
+          );
+        }
+
+        const data: unknown = await request.json();
+
+        // Basic data structure validation
+        if (typeof data !== "object" || data === null || Array.isArray(data)) {
+          return jsonResponse({ success: false, message: "Invalid data" }, 400);
+        }
+
+        const card = data as Record<string, unknown>;
+
+        if (
+          typeof card.profile !== "object" ||
+          card.profile === null ||
+          Array.isArray(card.profile) ||
+          !Array.isArray(card.links) ||
+          typeof card.settings !== "object" ||
+          card.settings === null ||
+          Array.isArray(card.settings)
+        ) {
+          return jsonResponse(
+            { success: false, message: "Invalid business card structure" },
+            400,
+          );
+        }
+
+        await updateGitHubData(env.GITHUB_TOKEN, data);
+
+        return jsonResponse({
+          success: true,
+          message: "Business card updated successfully",
+        });
+      } catch (error) {
+        console.error("Failed to update GitHub data:", error);
+
+        return jsonResponse(
+          { success: false, message: "Unable to update business card data" },
+          502,
+        );
+      }
+    }
+    // /---------------------------------------
+
+    if (url.pathname === "/api/login" || url.pathname === "/api/logout") {
+      if (request.headers.get("Origin") !== url.origin) {
+        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
+      }
+    }
+
+    // Login
+    if (url.pathname === "/api/login" && request.method === "POST") {
+      try {
+        const body = (await request.json()) as { password?: string };
+
+        if (
+          typeof body.password !== "string" ||
+          body.password.length > 256 ||
+          !(await passwordsMatch(body.password, env.ADMIN_PASSWORD))
+        ) {
+          return jsonResponse(
+            { success: false, message: "Incorrect password" },
+            401,
+          );
+        }
+
+        const token = await createSession(env.SESSION_SECRET);
+
+        return jsonResponse(
+          { success: true, message: "Login successful" },
+          200,
+          {
+            "Set-Cookie": `${cookieName}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_DURATION}`,
+            "Cache-Control": "no-store",
+          },
+        );
+      } catch {
+        return jsonResponse(
+          { success: false, message: "Invalid request" },
+          400,
+        );
+      }
+    }
+
+    // Logout
+    if (url.pathname === "/api/logout" && request.method === "POST") {
+      return jsonResponse({ success: true, message: "Logged out" }, 200, {
+        "Set-Cookie": `${cookieName}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0`,
+        "Cache-Control": "no-store",
+      });
+    }
+
+    // Check session
+    if (url.pathname === "/api/session" && request.method === "GET") {
+      const token = getCookie(request, cookieName);
+
+      const authenticated = token
+        ? await verifySession(token, env.SESSION_SECRET)
+        : false;
+
+      return jsonResponse({ authenticated }, 200, {
+        "Cache-Control": "no-store",
+      });
+    }
+
+    if (url.pathname.startsWith("/api/")) {
+      return jsonResponse(
+        { success: false, message: "API endpoint not found" },
+        404,
+      );
+    }
+
+    return new Response("Not found", { status: 404 });
+  },
+};
