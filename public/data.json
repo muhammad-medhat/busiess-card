@@ -1,0 +1,49 @@
+{
+  "profile": {
+    "name": "Business Name",
+    "nameAr": "اسم النشاط التجاري",
+    "title": "Your Business Description",
+    "titleAr": "وصف النشاط التجاري",
+    "bio": "A short introduction about your business.",
+    "bioAr": "نبذة مختصرة عن نشاطك التجاري.",
+    "photo": "",
+    "phone": "+201000000000",
+    "whatsapp": "+201000000000",
+    "email": "hello@example.com",
+    "address": "",
+    "addressAr": ""
+  },
+  "links": [
+    {
+      "id": "facebook",
+      "platform": "facebook",
+      "label": "Facebook",
+      "labelAr": "فيسبوك",
+      "url": "https://facebook.com/",
+      "enabled": true,
+      "order": 1
+    },
+    {
+      "id": "instagram",
+      "platform": "instagram",
+      "label": "Instagram",
+      "labelAr": "إنستجرام",
+      "url": "https://instagram.com/",
+      "enabled": true,
+      "order": 2
+    },
+    {
+      "id": "website",
+      "platform": "website",
+      "label": "Website",
+      "labelAr": "الموقع الإلكتروني",
+      "url": "https://example.com/",
+      "enabled": true,
+      "order": 3
+    }
+  ],
+  "settings": {
+    "defaultLanguage": "en",
+    "theme": "light"
+  }
+}
