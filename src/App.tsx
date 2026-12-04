@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import type { BusinessCardData } from "./types/business-card";
 import "./App.css";
+import AdminLogin from "./src/AdminLogin";
+import AdminDashboard from "./src/AdminDashboard";
 
-function App() {
+function PublicCard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -155,6 +157,19 @@ function App() {
       </section>
     </main>
   );
+}
+function App() {
+  const path = window.location.pathname;
+
+  if (path === "/admin") {
+    return <AdminLogin />;
+  }
+
+  if (path === "/admin/dashboard") {
+    return <AdminDashboard />;
+  }
+
+  return <PublicCard />;
 }
 
 export default App;
