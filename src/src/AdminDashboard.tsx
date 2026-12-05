@@ -8,6 +8,8 @@ function AdminDashboard() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
+  const [photoPreview, setPhotoPreview] = useState("");
 
   useEffect(() => {
     Promise.all([fetch("/api/session"), fetch("/api/data")])
@@ -63,6 +65,85 @@ function AdminDashboard() {
       };
     });
   }
+
+  async function handlePhotoSelection(file: File | undefined) {
+    if (!file) return;
+
+    setError("");
+    setMessage("");
+
+    if (!file.type.startsWith("image/")) {
+      setError("Please select an image file.");
+      return;
+    }
+
+    setUploadingPhoto(true);
+
+    try {
+      const bitmap = await createImageBitmap(file);
+
+      const maxDimension = 1200;
+      const scale = Math.min(
+        1,
+        maxDimension / Math.max(bitmap.width, bitmap.height),
+      );
+
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.round(bitmap.width * scale);
+      canvas.height = Math.round(bitmap.height * scale);
+
+      const context = canvas.getContext("2d");
+
+      if (!context) {
+        throw new Error("Could not process the image.");
+      }
+
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+      bitmap.close();
+
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob(
+          (result) => {
+            if (result) resolve(result);
+            else reject(new Error("Image compression failed."));
+          },
+          "image/jpeg",
+          0.82,
+        );
+      });
+
+      if (blob.size > 1_000_000) {
+        throw new Error("Compressed image is larger than 1 MB.");
+      }
+
+      setPhotoPreview(URL.createObjectURL(blob));
+
+      const response = await fetch("/api/profile-photo", {
+        method: "POST",
+        headers: {
+          "Content-Type": "image/jpeg",
+        },
+        credentials: "same-origin",
+        body: blob,
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.message || "Photo upload failed.");
+      }
+
+      updateProfile("photo", result.photoUrl);
+      setPhotoPreview(result.photoUrl);
+
+      setMessage("Photo uploaded! Click Save Changes to publish it.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Photo upload failed.");
+    } finally {
+      setUploadingPhoto(false);
+    }
+  }
+
   function updateLink(
     id: string,
     updates: Partial<BusinessCardData["links"][number]>,
@@ -204,7 +285,7 @@ function AdminDashboard() {
     { label: "Title (Arabic)", field: "titleAr" },
     { label: "Description", field: "bio", multiline: true },
     { label: "Description (Arabic)", field: "bioAr", multiline: true },
-    { label: "Photo URL", field: "photo" },
+    // { label: "Photo URL", field: "photo" },
     { label: "Phone", field: "phone", type: "tel" },
     // { label: "WhatsApp", field: "whatsapp", type: "tel" },
     { label: "Email", field: "email", type: "email" },
@@ -216,7 +297,6 @@ function AdminDashboard() {
   return (
     <main className="admin-page dashboard-page">
       <header className="dashboard-header">
-        {/* move to home */}
         <button
           type="button"
           className="logout-button"
@@ -240,6 +320,38 @@ function AdminDashboard() {
         <p className="section-description">
           Update the information displayed on your public business card.
         </p>
+
+        {/* ********************************************* */}
+
+        <div className="admin-field center">
+          <label htmlFor="profile-photo">Profile Photo</label>
+
+          {(photoPreview || data.profile.photo) && (
+            <img
+              className="profile-photo-preview"
+              src={photoPreview || data.profile.photo}
+              alt="Profile preview"
+            />
+          )}
+
+          <input
+            className="profile-photo-input"
+            id="profile-photo"
+            type="file"
+            accept="image/*"
+            onChange={(e) => handlePhotoSelection(e.target.files?.[0])}
+            disabled={uploadingPhoto}
+          />
+
+          <small>
+            Choose an image. It will be resized and converted to JPEG
+            automatically. Maximum uploaded size: 1 MB.
+          </small>
+
+          {uploadingPhoto && <p>Uploading photo...</p>}
+        </div>
+
+        {/* ********************************************* */}
 
         <div className="admin-form-grid">
           {fields.map(({ label, field, type, multiline }) => (

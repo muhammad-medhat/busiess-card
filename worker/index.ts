@@ -259,6 +259,106 @@ async function updateGitHubData(token: string, data: unknown): Promise<void> {
   }
 }
 
+const PROFILE_PHOTO_PATH = "images/profile.jpg";
+
+const GITHUB_HEADERS = {
+  Authorization: "", // Set dynamically below
+  Accept: "application/vnd.github+json",
+  "X-GitHub-Api-Version": "2022-11-28",
+  "User-Agent": "BusinessCardWorker/1.0",
+};
+
+function githubFileUrl(path: string) {
+  return `https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/contents/${path}`;
+}
+
+async function uploadGitHubPhoto(
+  token: string,
+  bytes: Uint8Array,
+): Promise<void> {
+  const apiUrl = githubFileUrl(PROFILE_PHOTO_PATH);
+
+  const headers = {
+    ...GITHUB_HEADERS,
+    Authorization: `Bearer ${token}`,
+  };
+
+  // Check whether the photo already exists
+  const currentResponse = await fetch(apiUrl, { headers });
+
+  let sha: string | undefined;
+
+  if (currentResponse.ok) {
+    const currentFile = (await currentResponse.json()) as {
+      sha: string;
+    };
+
+    sha = currentFile.sha;
+  } else if (currentResponse.status !== 404) {
+    throw new Error("Could not check existing profile photo");
+  }
+
+  // Convert image bytes to Base64
+  let binary = "";
+
+  for (const byte of bytes) {
+    binary += String.fromCharCode(byte);
+  }
+
+  const content = btoa(binary);
+
+  // Upload or replace the image
+  const response = await fetch(apiUrl, {
+    method: "PUT",
+    headers: {
+      ...headers,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify({
+      message: "Update business profile photo",
+      content,
+      ...(sha ? { sha } : {}),
+      branch: "main",
+    }),
+  });
+
+  if (!response.ok) {
+    const details = await response.text();
+    console.error("GitHub photo upload error:", details);
+    throw new Error("GitHub photo upload failed");
+  }
+}
+
+async function getGitHubPhoto(token: string): Promise<Uint8Array | null> {
+  const response = await fetch(githubFileUrl(PROFILE_PHOTO_PATH), {
+    headers: {
+      ...GITHUB_HEADERS,
+      Authorization: `Bearer ${token}`,
+    },
+  });
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error("Could not retrieve profile photo");
+  }
+
+  const file = (await response.json()) as {
+    content: string;
+    encoding: string;
+  };
+
+  if (file.encoding !== "base64") {
+    throw new Error("Unexpected image encoding");
+  }
+
+  const binary = atob(file.content.replace(/\s/g, ""));
+
+  return Uint8Array.from(binary, (char) => char.charCodeAt(0));
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
     const url = new URL(request.url);
@@ -277,6 +377,117 @@ export default {
         500,
       );
     }
+
+    // Serve the profile photo publicly
+    if (url.pathname === "/api/profile-photo" && request.method === "GET") {
+      if (!env.GITHUB_TOKEN) {
+        return new Response("GitHub access is not configured", {
+          status: 500,
+        });
+      }
+
+      try {
+        const photo = await getGitHubPhoto(env.GITHUB_TOKEN);
+
+        if (!photo) {
+          return new Response("Profile photo not found", {
+            status: 404,
+          });
+        }
+
+        return new Response(photo, {
+          headers: {
+            "Content-Type": "image/jpeg",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          },
+        });
+      } catch (error) {
+        console.error("Failed to load profile photo:", error);
+
+        return new Response("Unable to load profile photo", {
+          status: 502,
+        });
+      }
+    }
+
+    // Upload or replace the profile photo (admin only)
+    if (url.pathname === "/api/profile-photo" && request.method === "POST") {
+      // Verify request origin
+      if (request.headers.get("Origin") !== url.origin) {
+        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
+      }
+
+      // Verify admin session
+      const token = getCookie(request, cookieName);
+
+      if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
+        return jsonResponse({ success: false, message: "Unauthorized" }, 401);
+      }
+
+      if (!env.GITHUB_TOKEN) {
+        return jsonResponse(
+          { success: false, message: "GitHub access is not configured" },
+          500,
+        );
+      }
+
+      try {
+        // Check content type
+        const contentType = request.headers.get("Content-Type")?.split(";")[0];
+
+        if (contentType !== "image/jpeg") {
+          return jsonResponse(
+            { success: false, message: "Only JPEG images are supported" },
+            400,
+          );
+        }
+
+        // Read and validate image size
+        const bytes = new Uint8Array(await request.arrayBuffer());
+
+        if (bytes.length === 0) {
+          return jsonResponse({ success: false, message: "Empty image" }, 400);
+        }
+
+        if (bytes.length > 1_000_000) {
+          return jsonResponse(
+            { success: false, message: "Image must be smaller than 1 MB" },
+            413,
+          );
+        }
+
+        // Verify JPEG file signature
+        const isJpeg =
+          bytes.length >= 3 &&
+          bytes[0] === 0xff &&
+          bytes[1] === 0xd8 &&
+          bytes[2] === 0xff;
+
+        if (!isJpeg) {
+          return jsonResponse(
+            { success: false, message: "Invalid JPEG image" },
+            400,
+          );
+        }
+
+        // Upload to the private GitHub repository
+        await uploadGitHubPhoto(env.GITHUB_TOKEN, bytes);
+
+        return jsonResponse({
+          success: true,
+          photoUrl: `${url.origin}/api/profile-photo?v=${Date.now()}`,
+        });
+      } catch (error) {
+        console.error("Failed to upload profile photo:", error);
+
+        return jsonResponse(
+          { success: false, message: "Unable to upload profile photo" },
+          502,
+        );
+      }
+    }
+
     // Get public business card data
     if (url.pathname === "/api/data" && request.method === "GET") {
       if (!env.GITHUB_TOKEN) {
