@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { BusinessCardData } from "./types/business-card";
+import type { BusinessCardData } from "../types/business-card";
 import "./Admin.css";
 
 function AdminDashboard() {
@@ -31,7 +31,22 @@ function AdminDashboard() {
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
   }, []);
+  function updateSettings(
+    field: keyof BusinessCardData["settings"],
+    value: string,
+  ) {
+    setData((current) => {
+      if (!current) return current;
 
+      return {
+        ...current,
+        settings: {
+          ...current.settings,
+          [field]: value,
+        },
+      };
+    });
+  }
   function updateProfile(
     field: keyof BusinessCardData["profile"],
     value: string,
@@ -48,7 +63,83 @@ function AdminDashboard() {
       };
     });
   }
+  function updateLink(
+    id: string,
+    updates: Partial<BusinessCardData["links"][number]>,
+  ) {
+    setData((current) => {
+      if (!current) return current;
 
+      return {
+        ...current,
+        links: current.links.map((link) =>
+          link.id === id ? { ...link, ...updates } : link,
+        ),
+      };
+    });
+  }
+
+  function addLink() {
+    setData((current) => {
+      if (!current) return current;
+
+      return {
+        ...current,
+        links: [
+          ...current.links,
+          {
+            id: crypto.randomUUID(),
+            platform: "website",
+            label: "Website",
+            labelAr: "الموقع الإلكتروني",
+            url: "",
+            enabled: true,
+            order: current.links.length + 1,
+          },
+        ],
+      };
+    });
+  }
+
+  function deleteLink(id: string) {
+    setData((current) => {
+      if (!current) return current;
+
+      const links = current.links
+        .filter((link) => link.id !== id)
+        .map((link, index) => ({
+          ...link,
+          order: index + 1,
+        }));
+
+      return { ...current, links };
+    });
+  }
+
+  function moveLink(id: string, direction: -1 | 1) {
+    setData((current) => {
+      if (!current) return current;
+
+      const links = [...current.links].sort((a, b) => a.order - b.order);
+
+      const index = links.findIndex((link) => link.id === id);
+      const newIndex = index + direction;
+
+      if (index === -1 || newIndex < 0 || newIndex >= links.length) {
+        return current;
+      }
+
+      [links[index], links[newIndex]] = [links[newIndex], links[index]];
+
+      return {
+        ...current,
+        links: links.map((link, index) => ({
+          ...link,
+          order: index + 1,
+        })),
+      };
+    });
+  }
   async function handleSave() {
     if (!data) return;
 
@@ -115,15 +206,25 @@ function AdminDashboard() {
     { label: "Description (Arabic)", field: "bioAr", multiline: true },
     { label: "Photo URL", field: "photo" },
     { label: "Phone", field: "phone", type: "tel" },
-    { label: "WhatsApp", field: "whatsapp", type: "tel" },
+    // { label: "WhatsApp", field: "whatsapp", type: "tel" },
     { label: "Email", field: "email", type: "email" },
     { label: "Address", field: "address" },
     { label: "Address (Arabic)", field: "addressAr" },
   ];
+  const sortedLinks = [...data.links].sort((a, b) => a.order - b.order);
 
   return (
     <main className="admin-page dashboard-page">
       <header className="dashboard-header">
+        {/* move to home */}
+        <button
+          type="button"
+          className="logout-button"
+          onClick={() => {
+            window.location.href = "/";
+          }}>
+          home
+        </button>
         <div>
           <h1>Business Card Admin</h1>
           <p>Manage your business information</p>
@@ -173,6 +274,183 @@ function AdminDashboard() {
           onClick={handleSave}
           disabled={saving}>
           {saving ? "Saving..." : "Save Changes"}
+        </button>
+      </section>
+      <section className="dashboard-card">
+        <h2>Appearance Settings</h2>
+
+        <p className="section-description">
+          Customize the default language and appearance of your public card.
+        </p>
+
+        <div className="admin-form-grid">
+          <div className="admin-field">
+            <label htmlFor="default-language">Default Language</label>
+
+            <select
+              id="default-language"
+              value={data.settings.defaultLanguage}
+              onChange={(e) =>
+                updateSettings("defaultLanguage", e.target.value)
+              }>
+              <option value="en">English</option>
+              <option value="ar">Arabic</option>
+            </select>
+          </div>
+
+          <div className="admin-field">
+            <label htmlFor="default-theme">Default Theme</label>
+
+            <select
+              id="default-theme"
+              value={data.settings.theme}
+              onChange={(e) => updateSettings("theme", e.target.value)}>
+              <option value="light">Light</option>
+              <option value="dark">Dark</option>
+            </select>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          className="save-button"
+          onClick={handleSave}
+          disabled={saving}>
+          {saving ? "Saving..." : "Save Appearance Settings"}
+        </button>
+      </section>
+      <section className="dashboard-card links-manager">
+        <div className="section-heading">
+          <div>
+            <h2>Social Links</h2>
+            <p className="section-description">
+              Add and manage the links displayed on your public card.
+            </p>
+          </div>
+
+          <button type="button" className="add-link-button" onClick={addLink}>
+            + Add Link
+          </button>
+        </div>
+
+        {sortedLinks.length === 0 && (
+          <p className="empty-links">No social links added yet.</p>
+        )}
+
+        <div className="links-list">
+          {sortedLinks.map((link, index) => (
+            <div className="link-editor" key={link.id}>
+              <div className="link-editor-header">
+                <strong>Link {index + 1}</strong>
+
+                <div className="link-actions">
+                  <button
+                    type="button"
+                    onClick={() => moveLink(link.id, -1)}
+                    disabled={index === 0}
+                    aria-label="Move link up">
+                    ↑
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => moveLink(link.id, 1)}
+                    disabled={index === sortedLinks.length - 1}
+                    aria-label="Move link down">
+                    ↓
+                  </button>
+
+                  <button
+                    type="button"
+                    className="delete-link-button"
+                    onClick={() => deleteLink(link.id)}>
+                    Delete
+                  </button>
+                </div>
+              </div>
+
+              <div className="admin-form-grid">
+                <div className="admin-field">
+                  <label htmlFor={`platform-${link.id}`}>Platform</label>
+                  <select
+                    id={`platform-${link.id}`}
+                    value={link.platform}
+                    onChange={(e) =>
+                      updateLink(link.id, { platform: e.target.value })
+                    }>
+                    <option value="facebook">Facebook</option>
+                    <option value="instagram">Instagram</option>
+                    <option value="whatsapp">WhatsApp</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="youtube">YouTube</option>
+                    <option value="linkedin">LinkedIn</option>
+                    <option value="telegram">Telegram</option>
+                    <option value="snapchat">Snapchat</option>
+                    <option value="x">X</option>
+                    <option value="website">Website</option>
+                    <option value="other">Other</option>
+                  </select>
+                </div>
+
+                <div className="admin-field">
+                  <label htmlFor={`url-${link.id}`}>URL</label>
+                  <input
+                    id={`url-${link.id}`}
+                    type="url"
+                    value={link.url}
+                    onChange={(e) =>
+                      updateLink(link.id, { url: e.target.value })
+                    }
+                    placeholder="https://example.com"
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label htmlFor={`label-${link.id}`}>English Label</label>
+                  <input
+                    id={`label-${link.id}`}
+                    value={link.label}
+                    onChange={(e) =>
+                      updateLink(link.id, { label: e.target.value })
+                    }
+                  />
+                </div>
+
+                <div className="admin-field">
+                  <label htmlFor={`labelAr-${link.id}`}>Arabic Label</label>
+                  <input
+                    id={`labelAr-${link.id}`}
+                    value={link.labelAr}
+                    onChange={(e) =>
+                      updateLink(link.id, { labelAr: e.target.value })
+                    }
+                  />
+                </div>
+              </div>
+
+              <label className="link-enabled">
+                <input
+                  type="checkbox"
+                  checked={link.enabled}
+                  onChange={(e) =>
+                    updateLink(link.id, { enabled: e.target.checked })
+                  }
+                />
+                Show this link on the public card
+              </label>
+            </div>
+          ))}
+        </div>
+
+        {error && <div className="admin-error">{error}</div>}
+        {message && <div className="admin-success">{message}</div>}
+
+        <button
+          type="button"
+          className="save-button"
+          onClick={handleSave}
+          disabled={saving}>
+          {saving ? "Saving..." : "Save All Changes"}
         </button>
       </section>
     </main>

@@ -65,6 +65,13 @@ function PublicCard() {
           aria-label="Toggle color theme">
           {darkMode ? "☀" : "☾"}
         </button>
+        <button
+          className="control-button"
+          onClick={() => {
+            window.location.href = "/admin/dashboard";
+          }}>
+          ...
+        </button>
       </div>
 
       <section className="business-card">

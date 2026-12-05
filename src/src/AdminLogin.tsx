@@ -53,6 +53,10 @@ function AdminLogin() {
   return (
     <main className="admin-page">
       <section className="login-card">
+        {/* create a link to homepage */}
+        <a className="back-link" href="/">
+          ← Back to business card
+        </a>
         <div className="login-icon">◆</div>
 
         <h1>Admin Login</h1>
