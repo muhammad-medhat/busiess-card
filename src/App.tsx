@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import type { BusinessCardData } from "./types/business-card";
 import "./App.css";
-import AdminLogin from "./src/AdminLogin";
-import AdminDashboard from "./src/AdminDashboard";
+import AdminLogin from "./admin/AdminLogin";
+import AdminDashboard from "./admin/AdminDashboard";
 
 function PublicCard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
