@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { BusinessCardData } from "../types/business-card";
 import "./Admin.css";
+import SocialIcon, { socialPlatforms } from "../components/SocialIcons";
 
 function AdminDashboard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
@@ -503,23 +504,22 @@ function AdminDashboard() {
               <div className="admin-form-grid">
                 <div className="admin-field">
                   <label htmlFor={`platform-${link.id}`}>Platform</label>
+                  <div className="admin-platform-preview">
+                    <SocialIcon platform={link.platform} size={24} />
+                    <span>{link.platform}</span>
+                  </div>
+
                   <select
                     id={`platform-${link.id}`}
                     value={link.platform}
                     onChange={(e) =>
                       updateLink(link.id, { platform: e.target.value })
                     }>
-                    <option value="facebook">Facebook</option>
-                    <option value="instagram">Instagram</option>
-                    <option value="whatsapp">WhatsApp</option>
-                    <option value="tiktok">TikTok</option>
-                    <option value="youtube">YouTube</option>
-                    <option value="linkedin">LinkedIn</option>
-                    <option value="telegram">Telegram</option>
-                    <option value="snapchat">Snapchat</option>
-                    <option value="x">X</option>
-                    <option value="website">Website</option>
-                    <option value="other">Other</option>
+                    {socialPlatforms.map((platform) => (
+                      <option key={platform} value={platform}>
+                        {platform.charAt(0).toUpperCase() + platform.slice(1)}
+                      </option>
+                    ))}
                   </select>
                 </div>
 

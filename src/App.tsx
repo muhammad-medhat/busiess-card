@@ -3,6 +3,7 @@ import type { BusinessCardData } from "./types/business-card";
 import "./App.css";
 import AdminLogin from "./admin/AdminLogin";
 import AdminDashboard from "./admin/AdminDashboard";
+import SocialIcon from "./components/SocialIcons";
 
 function PublicCard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
@@ -10,6 +11,8 @@ function PublicCard() {
   const [error, setError] = useState("");
   const [language, setLanguage] = useState<"en" | "ar">("en");
   const [darkMode, setDarkMode] = useState(false);
+  const iconSm = 15;
+  const iconlg = 20;
 
   useEffect(() => {
     fetch("/api/data")
@@ -100,7 +103,10 @@ function PublicCard() {
         <div className="contact-actions">
           {profile.phone && (
             <a className="contact-button primary" href={`tel:${profile.phone}`}>
-              <span>☎</span>
+              {/* <span>☎</span>
+               */}
+              <SocialIcon platform="phone" size={iconSm} />
+
               {isArabic ? "اتصل بنا" : "Call"}
             </a>
           )}
@@ -111,7 +117,9 @@ function PublicCard() {
               href={`https://wa.me/${whatsappNumber}`}
               target="_blank"
               rel="noreferrer">
-              <span>◉</span>
+              <span>
+                <SocialIcon platform="whatsapp" size={iconSm} />
+              </span>
               WhatsApp
             </a>
           )}
@@ -120,7 +128,9 @@ function PublicCard() {
             <a
               className="contact-button secondary"
               href={`mailto:${profile.email}`}>
-              <span>✉</span>
+              <span>
+                <SocialIcon platform="email" size={iconSm} />
+              </span>
               {isArabic ? "البريد الإلكتروني" : "Email"}
             </a>
           )}
@@ -139,7 +149,7 @@ function PublicCard() {
                   target="_blank"
                   rel="noreferrer">
                   <span className="social-icon">
-                    {link.platform.charAt(0).toUpperCase()}
+                    <SocialIcon platform={link.platform} size={iconlg} />
                   </span>
                   <span>
                     {isArabic ? link.labelAr || link.label : link.label}
