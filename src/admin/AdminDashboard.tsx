@@ -10,6 +10,7 @@ function AdminDashboard() {
   const [message, setMessage] = useState("");
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoPreview, setPhotoPreview] = useState("");
+  const [pendingPhoto, setPendingPhoto] = useState<Blob | null>(null);
 
   useEffect(() => {
     Promise.all([fetch("/api/session"), fetch("/api/data")])
@@ -95,6 +96,7 @@ function AdminDashboard() {
       const context = canvas.getContext("2d");
 
       if (!context) {
+        bitmap.close();
         throw new Error("Could not process the image.");
       }
 
@@ -116,29 +118,13 @@ function AdminDashboard() {
         throw new Error("Compressed image is larger than 1 MB.");
       }
 
+      // Keep the image locally until Save Changes is clicked.
+      setPendingPhoto(blob);
       setPhotoPreview(URL.createObjectURL(blob));
 
-      const response = await fetch("/api/profile-photo", {
-        method: "POST",
-        headers: {
-          "Content-Type": "image/jpeg",
-        },
-        credentials: "same-origin",
-        body: blob,
-      });
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(result.message || "Photo upload failed.");
-      }
-
-      updateProfile("photo", result.photoUrl);
-      setPhotoPreview(result.photoUrl);
-
-      setMessage("Photo uploaded! Click Save Changes to publish it.");
+      setMessage("Photo selected. Click Save Changes to upload it.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Photo upload failed.");
+      setError(err instanceof Error ? err.message : "Image processing failed.");
     } finally {
       setUploadingPhoto(false);
     }
@@ -221,6 +207,7 @@ function AdminDashboard() {
       };
     });
   }
+
   async function handleSave() {
     if (!data) return;
 
@@ -229,24 +216,56 @@ function AdminDashboard() {
     setMessage("");
 
     try {
+      let updatedData = data;
+
+      // Upload the selected photo only when Save Changes is clicked.
+      if (pendingPhoto) {
+        const photoResponse = await fetch("/api/profile-photo", {
+          method: "POST",
+          headers: {
+            "Content-Type": "image/jpeg",
+          },
+          credentials: "same-origin",
+          body: pendingPhoto,
+        });
+
+        const photoResult = await photoResponse.json();
+
+        if (!photoResponse.ok) {
+          throw new Error(photoResult.message || "Could not upload photo.");
+        }
+
+        updatedData = {
+          ...data,
+          profile: {
+            ...data.profile,
+            photo: photoResult.photoUrl,
+          },
+        };
+      }
+
+      // Save the profile and other changes.
       const response = await fetch("/api/data", {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",
         },
         credentials: "same-origin",
-        body: JSON.stringify(data),
+        body: JSON.stringify(updatedData),
       });
 
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.message || "Could not save changes");
+        throw new Error(result.message || "Could not save changes.");
       }
 
+      setData(updatedData);
+      setPendingPhoto(null);
+      setPhotoPreview("");
       setMessage("Changes saved successfully!");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      setError(err instanceof Error ? err.message : "Something went wrong.");
     } finally {
       setSaving(false);
     }
