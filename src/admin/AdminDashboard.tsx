@@ -312,6 +312,45 @@ function AdminDashboard() {
     { label: "Address", field: "address" },
     { label: "Address (Arabic)", field: "addressAr" },
   ];
+
+  const cardThemes = [
+    {
+      id: "classic",
+      name: "Classic",
+      description: "Warm and traditional",
+      color: "#a77a4e",
+      background: "#f3eee7",
+    },
+    {
+      id: "clean",
+      name: "Clean SaaS",
+      description: "Modern and professional",
+      color: "#2563eb",
+      background: "#f1f5f9",
+    },
+    {
+      id: "dark",
+      name: "Premium Dark",
+      description: "Elegant dark appearance",
+      color: "#d4af37",
+      background: "#171717",
+    },
+    {
+      id: "colorful",
+      name: "Modern Colorful",
+      description: "Vibrant and playful",
+      color: "#8b5cf6",
+      background: "#f5f0ff",
+    },
+    {
+      id: "elegant",
+      name: "Elegant Minimal",
+      description: "Refined neutral appearance",
+      color: "#92704d",
+      background: "#eee9e0",
+    },
+  ] as const;
+
   const sortedLinks = [...data.links].sort((a, b) => a.order - b.order);
 
   return (
@@ -340,9 +379,7 @@ function AdminDashboard() {
         <p className="section-description">
           Update the information displayed on your public business card.
         </p>
-
         {/* ********************************************* */}
-
         <div className="admin-field center">
           <label htmlFor="profile-photo">Profile Photo</label>
 
@@ -370,9 +407,7 @@ function AdminDashboard() {
 
           {uploadingPhoto && <p>Uploading photo...</p>}
         </div>
-
         {/* ********************************************* */}
-
         <div className="admin-form-grid">
           {fields.map(({ label, field, type, multiline }) => (
             <div className="admin-field" key={field}>
@@ -396,10 +431,48 @@ function AdminDashboard() {
             </div>
           ))}
         </div>
+        {/* Theme Options */}
+        <div className="theme-options">
+          {cardThemes.map((theme) => (
+            <button
+              key={theme.id}
+              type="button"
+              className={`theme-option ${
+                data.settings.cardTheme === theme.id ? "active" : ""
+              }`}
+              onClick={() => updateSettings("cardTheme", theme.id)}
+              aria-pressed={data.settings.cardTheme === theme.id}>
+              <div
+                className="theme-preview"
+                style={{
+                  backgroundColor: theme.background,
+                  borderColor: theme.color,
+                }}>
+                <div
+                  className="theme-preview-avatar"
+                  style={{ backgroundColor: theme.color }}
+                />
+                <div className="theme-preview-heading">
+                  <span />
+                  <span />
+                </div>
 
+                <div
+                  className="theme-preview-link"
+                  style={{ backgroundColor: theme.color }}
+                />
+                <div className="theme-preview-link secondary" />
+              </div>
+
+              <div className="theme-option-copy">
+                <strong>{theme.name}</strong>
+                <span>{theme.description}</span>
+              </div>
+            </button>
+          ))}
+        </div>
         {error && <div className="admin-error">{error}</div>}
         {message && <div className="admin-success">{message}</div>}
-
         <button
           type="button"
           className="save-button"
@@ -407,12 +480,33 @@ function AdminDashboard() {
           disabled={saving}>
           {saving ? "Saving..." : "Save Changes"}
         </button>
+        <button
+          type="button"
+          className="preview-button"
+          onClick={() => window.open("/", "_blank", "noopener,noreferrer")}>
+          Preview Public Card
+        </button>
+        <button
+          type="button"
+          className="preview-button"
+          onClick={() => {
+            if (!data) return;
+
+            // sessionStorage.setItem("businessCardPreview", JSON.stringify(data));
+            localStorage.setItem("businessCardPreview", JSON.stringify(data));
+
+            window.open("/?preview=true", "_blank", "noopener,noreferrer");
+          }}>
+          Preview Unsaved Changes
+        </button>
       </section>
       <section className="dashboard-card">
         <h2>Appearance Settings</h2>
 
         <p className="section-description">
-          Customize the default language and appearance of your public card.
+          {/* Customize the default language and appearance of your public card. */}
+          Choose the default language, light or dark color mode, and visual
+          design of your public business card.
         </p>
 
         <div className="admin-form-grid">
@@ -431,7 +525,7 @@ function AdminDashboard() {
           </div>
 
           <div className="admin-field">
-            <label htmlFor="default-theme">Default Theme</label>
+            <label htmlFor="default-theme">Default Color Mode</label>
 
             <select
               id="default-theme"

@@ -11,10 +11,38 @@ function PublicCard() {
   const [error, setError] = useState("");
   const [language, setLanguage] = useState<"en" | "ar">("en");
   const [darkMode, setDarkMode] = useState(false);
-  const iconSm = 15;
-  const iconlg = 20;
-
+  const [cardTheme, setCardTheme] = useState<
+    "classic" | "clean" | "dark" | "colorful" | "elegant"
+  >("classic");
+  const [savingPreview, setSavingPreview] = useState(false);
+  const [previewMessage, setPreviewMessage] = useState("");
+  const [iconSm, iconLg] = [20, 25];
+  const isPreview =
+    new URLSearchParams(window.location.search).get("preview") === "true";
   useEffect(() => {
+    // debugger;
+    if (isPreview) {
+      const previewData = localStorage.getItem("businessCardPreview");
+
+      if (previewData) {
+        try {
+          const result: BusinessCardData = JSON.parse(previewData);
+
+          setData(result);
+          setLanguage(result.settings.defaultLanguage);
+          setDarkMode(result.settings.theme === "dark");
+          setCardTheme(result.settings.cardTheme || "classic");
+        } catch {
+          setError("Could not load preview data");
+        } finally {
+          setLoading(false);
+          // localStorage.removeItem("businessCardPreview");
+        }
+
+        return;
+      }
+    }
+
     fetch("/api/data")
       .then((response) => {
         if (!response.ok) {
@@ -26,12 +54,43 @@ function PublicCard() {
         setData(result);
         setLanguage(result.settings.defaultLanguage);
         setDarkMode(result.settings.theme === "dark");
+        setCardTheme(result.settings.cardTheme || "classic");
       })
       .catch((err: Error) => setError(err.message))
       .finally(() => setLoading(false));
-  }, []);
-
+  }, [isPreview]);
   if (loading) return <div className="status">Loading...</div>;
+  async function handlePreviewSave() {
+    if (!data) return;
+
+    setSavingPreview(true);
+    setPreviewMessage("");
+
+    try {
+      const response = await fetch("/api/data", {
+        method: "PUT",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(data),
+      });
+
+      if (!response.ok) {
+        throw new Error(
+          "Could not save changes. Please check your admin login.",
+        );
+      }
+
+      localStorage.removeItem("businessCardPreview");
+      setPreviewMessage("Changes saved successfully!");
+    } catch (err) {
+      setPreviewMessage(
+        err instanceof Error ? err.message : "Something went wrong.",
+      );
+    } finally {
+      setSavingPreview(false);
+    }
+  }
   if (error) return <div className="status">{error}</div>;
   if (!data) return null;
 
@@ -53,9 +112,30 @@ function PublicCard() {
 
   return (
     <main
-      className={`page ${darkMode ? "dark" : ""}`}
+      // className={`page ${darkMode ? "dark" : ""}`}
+      className={`page theme-${cardTheme} ${darkMode ? "dark" : ""}`}
       dir={isArabic ? "rtl" : "ltr"}>
+      {isPreview && (
+        <div className="preview-banner">
+          <span>Preview Mode — Changes are not published yet</span>
+          <button
+            type="button"
+            onClick={() => {
+              window.location.href = "/admin/dashboard";
+            }}>
+            Back to Dashboard
+          </button>
+        </div>
+      )}
       <div className="top-controls">
+        {isPreview && (
+          <button
+            className="control-button"
+            onClick={handlePreviewSave}
+            disabled={savingPreview}>
+            {savingPreview ? "Saving..." : "Save Changes"}
+          </button>
+        )}
         <button
           className="control-button"
           onClick={() => setLanguage(isArabic ? "en" : "ar")}>
@@ -76,18 +156,24 @@ function PublicCard() {
           ...
         </button>
       </div>
+      {isPreview && previewMessage && (
+        <div className="status">{previewMessage}</div>
+      )}
 
       <section className="business-card">
         <div className="card-decoration" />
 
         <div className="profile">
-          {profile.photo ? (
-            <img className="profile-photo" src={profile.photo} alt={name} />
-          ) : (
-            <div className="profile-placeholder">
-              {name.charAt(0).toUpperCase()}
-            </div>
-          )}
+          {/* surround with a link to home */}
+          <a href="/" className="profile-link">
+            {profile.photo ? (
+              <img className="profile-photo" src={profile.photo} alt={name} />
+            ) : (
+              <div className="profile-placeholder">
+                {name.charAt(0).toUpperCase()}
+              </div>
+            )}
+          </a>
 
           <span className="profile-label">
             {isArabic ? "مرحباً بك" : "WELCOME"}
@@ -149,7 +235,7 @@ function PublicCard() {
                   target="_blank"
                   rel="noreferrer">
                   <span className="social-icon">
-                    <SocialIcon platform={link.platform} size={iconlg} />
+                    <SocialIcon platform={link.platform} size={iconLg} />
                   </span>
                   <span>
                     {isArabic ? link.labelAr || link.label : link.label}

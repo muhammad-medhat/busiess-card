@@ -26,6 +26,7 @@ export interface SocialLink {
 export interface CardSettings {
   defaultLanguage: "en" | "ar";
   theme: "light" | "dark";
+  cardTheme: "classic" | "clean" | "dark" | "colorful" | "elegant";
 }
 
 export interface BusinessCardData {

@@ -455,3 +455,36 @@
 .admin-platform-preview svg {
   flex-shrink: 0;
 }
+.theme-preview-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.theme-preview-heading span:first-child {
+  width: 85%;
+  height: 7px;
+  border-radius: 4px;
+  background: rgba(100, 100, 100, 0.65);
+}
+
+.theme-preview-heading span:last-child {
+  width: 55%;
+  height: 5px;
+  border-radius: 4px;
+  background: rgba(100, 100, 100, 0.3);
+}
+.preview-button {
+  padding: 12px 18px;
+  margin-left: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 8px;
+  background: #fff;
+  color: #374151;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.preview-button:hover {
+  background: #f3f4f6;
+}
