@@ -4,6 +4,11 @@ import "./App.css";
 import AdminLogin from "./admin/AdminLogin";
 import AdminDashboard from "./admin/AdminDashboard";
 import SocialIcon from "./components/SocialIcons";
+import ProfileSection from "./components/ProfileSection";
+import ContactActions from "./components/ContactActions";
+import TopControls from "./components/TopControls";
+import SocialLinksSection from "./components/SocialLinksSection";
+import Footer from "./components/Footer";
 
 function PublicCard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
@@ -20,7 +25,6 @@ function PublicCard() {
   const isPreview =
     new URLSearchParams(window.location.search).get("preview") === "true";
   useEffect(() => {
-    // debugger;
     if (isPreview) {
       const previewData = localStorage.getItem("businessCardPreview");
 
@@ -104,15 +108,12 @@ function PublicCard() {
     ? profile.addressAr || profile.address
     : profile.address;
 
-  const whatsappNumber = profile.whatsapp.replace(/\D/g, "");
-
   const links = [...data.links]
     .filter((link) => link.enabled && link.url)
     .sort((a, b) => a.order - b.order);
 
   return (
     <main
-      // className={`page ${darkMode ? "dark" : ""}`}
       className={`page theme-${cardTheme} ${darkMode ? "dark" : ""}`}
       dir={isArabic ? "rtl" : "ltr"}>
       {isPreview && (
@@ -127,136 +128,49 @@ function PublicCard() {
           </button>
         </div>
       )}
-      <div className="top-controls">
-        {isPreview && (
-          <button
-            className="control-button"
-            onClick={handlePreviewSave}
-            disabled={savingPreview}>
-            {savingPreview ? "Saving..." : "Save Changes"}
-          </button>
-        )}
-        <button
-          className="control-button"
-          onClick={() => setLanguage(isArabic ? "en" : "ar")}>
-          {isArabic ? "English" : "العربية"}
-        </button>
-
-        <button
-          className="control-button"
-          onClick={() => setDarkMode(!darkMode)}
-          aria-label="Toggle color theme">
-          {darkMode ? "☀" : "☾"}
-        </button>
-        <button
-          className="control-button"
-          onClick={() => {
-            window.location.href = "/admin/dashboard";
-          }}>
-          ...
-        </button>
-      </div>
-      {isPreview && previewMessage && (
-        <div className="status">{previewMessage}</div>
-      )}
+      <TopControls
+        isPreview={isPreview}
+        previewMessage={previewMessage}
+        savingPreview={savingPreview}
+        handlePreviewSave={handlePreviewSave}
+        isArabic={isArabic}
+        setLanguage={setLanguage}
+        darkMode={darkMode}
+        setDarkMode={setDarkMode}
+      />
 
       <section className="business-card">
         <div className="card-decoration" />
 
-        <div className="profile">
-          {/* surround with a link to home */}
-          <a href="/" className="profile-link">
-            {profile.photo ? (
-              <img className="profile-photo" src={profile.photo} alt={name} />
-            ) : (
-              <div className="profile-placeholder">
-                {name.charAt(0).toUpperCase()}
-              </div>
-            )}
-          </a>
-
-          <span className="profile-label">
-            {isArabic ? "مرحباً بك" : "WELCOME"}
-          </span>
-
-          <h1>{name}</h1>
-          <p className="profile-title">{title}</p>
-          {bio && <p className="profile-bio">{bio}</p>}
-        </div>
+        <ProfileSection
+          name={name}
+          title={title}
+          bio={bio}
+          photo={profile.photo}
+          isArabic={isArabic}
+        />
 
         <div className="card-divider" />
+        <ContactActions
+          profile={profile}
+          isArabic={isArabic}
+          iconSize={iconSm}
+        />
 
-        <div className="contact-actions">
-          {profile.phone && (
-            <a className="contact-button primary" href={`tel:${profile.phone}`}>
-              {/* <span>☎</span>
-               */}
-              <SocialIcon platform="phone" size={iconSm} />
-
-              {isArabic ? "اتصل بنا" : "Call"}
-            </a>
-          )}
-
-          {profile.whatsapp && (
-            <a
-              className="contact-button secondary"
-              href={`https://wa.me/${whatsappNumber}`}
-              target="_blank"
-              rel="noreferrer">
-              <span>
-                <SocialIcon platform="whatsapp" size={iconSm} />
-              </span>
-              WhatsApp
-            </a>
-          )}
-
-          {profile.email && (
-            <a
-              className="contact-button secondary"
-              href={`mailto:${profile.email}`}>
-              <span>
-                <SocialIcon platform="email" size={iconSm} />
-              </span>
-              {isArabic ? "البريد الإلكتروني" : "Email"}
-            </a>
-          )}
-        </div>
-
-        {links.length > 0 && (
-          <div className="social-section">
-            <h2>{isArabic ? "تواصل معنا" : "Connect With Us"}</h2>
-
-            <div className="social-links">
-              {links.map((link) => (
-                <a
-                  className="social-link"
-                  key={link.id}
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer">
-                  <span className="social-icon">
-                    <SocialIcon platform={link.platform} size={iconLg} />
-                  </span>
-                  <span>
-                    {isArabic ? link.labelAr || link.label : link.label}
-                  </span>
-                  <span className="social-arrow">↗</span>
-                </a>
-              ))}
-            </div>
-          </div>
-        )}
+        <SocialLinksSection links={links} isArabic={isArabic} iconLg={iconLg} />
 
         {(address || profile.email) && (
           <div className="business-details">
             {address && <p>⌖ {address}</p>}
-            {profile.email && <p>✉ {profile.email}</p>}
+            {profile.email && (
+              <p>
+                <SocialIcon platform="emailopen" size={15} /> {profile.email}
+              </p>
+            )}
           </div>
         )}
 
-        <footer className="card-footer">
-          {isArabic ? "نسعد بتواصلكم معنا" : "We'd love to hear from you"}
-        </footer>
+        <Footer isArabic={isArabic} />
       </section>
     </main>
   );

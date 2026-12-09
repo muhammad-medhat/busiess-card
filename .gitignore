@@ -35,3 +35,4 @@ dist-ssr
 # SQLite local databases
 *.sqlite
 *.sqlite3
+*1

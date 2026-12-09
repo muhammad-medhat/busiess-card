@@ -11,15 +11,9 @@ import {
   FaPinterest,
   FaGithub,
   FaGlobe,
-  //   FaEnvelope,
-  //   FaEnvelopesBulk,
-  //   FaEnvelopeOpen,
+  FaEnvelopeOpen,
   FaEnvelopeCircleCheck,
   FaPhone,
-  //   FaSquarePhone,
-  //   FaBlenderPhone,
-  //   FaPhoneSlash,
-  //   FaPhoneFlip,
 } from "react-icons/fa6";
 export const socialPlatforms = [
   "facebook",
@@ -55,11 +49,12 @@ const icons: Record<string, React.ComponentType<{ size?: number }>> = {
   pinterest: FaPinterest,
   github: FaGithub,
   email: FaEnvelopeCircleCheck,
+  emailopen: FaEnvelopeOpen,
   phone: FaPhone,
 };
 
 export default function SocialIcon({ platform, size = 22 }: SocialIconProps) {
   const Icon = icons[platform.toLowerCase()] || FaGlobe;
-
+  // size === 15 && console.log("platform", platform, "size", size, "Icon", Icon);
   return <Icon size={size} />;
 }
