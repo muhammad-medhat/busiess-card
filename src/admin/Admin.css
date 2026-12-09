@@ -1,3 +1,8 @@
+h1 {
+  /* font-size: clamp(1.1rem, 4vw + 1rem, 1.5rem); */
+  font-size: clamp(1rem, 1.5rem + 3.5vw, 2.5rem);
+}
+/*prettier-ignore*/
 .admin-page {
   min-height: 100vh;
   display: flex;
@@ -6,8 +11,14 @@
   padding: 24px;
   background: #f5e6d5;
   font-family: "DM Sans", sans-serif;
+  /* display: grid;
+  grid-template-areas:
+    t t t
+    l b r;
+  h1 {grid-area: t;}
+  p{grid-area: b;}
+  .logout-button {grid-area: r;} */
 }
-
 .login-card {
   width: 100%;
   max-width: 420px;
@@ -491,4 +502,287 @@
 
 .preview-button:hover {
   background: #f3f4f6;
+}
+
+/* ========================================
+   Admin Dashboard - Design Improvements
+======================================== */
+
+/* Consistent sizing */
+.dashboard-page,
+.dashboard-page * {
+  box-sizing: border-box;
+}
+
+/* Dashboard layout */
+.dashboard-page {
+  width: 100%;
+  min-height: 100vh;
+  padding: 32px 20px 60px;
+  background: #f7f5f2;
+  font-family: "DM Sans", sans-serif;
+  color: #30251f;
+}
+
+/* Header */
+.dashboard-header {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 28px;
+  gap: 16px;
+}
+
+.dashboard-header h1 {
+  margin: 0 0 5px;
+  font-size: clamp(1.4rem, 2.5vw, 1.8rem);
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.dashboard-header p {
+  margin: 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+/* Dashboard sections */
+.dashboard-card {
+  width: 100%;
+  max-width: 960px;
+  margin: 0 auto 24px;
+  padding: 28px;
+  gap: 14px;
+  background: #ffffff;
+  border: 1px solid #ebe7e1;
+  border-radius: 14px;
+  box-shadow: 0 3px 12px rgba(48, 37, 31, 0.035);
+}
+
+.dashboard-card h2 {
+  margin: 0;
+  color: #3d2b20;
+  font-size: 1.25rem;
+  line-height: 1.4;
+  font-weight: 700;
+}
+
+.section-description {
+  margin: 0;
+  color: #817367;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+/* Forms */
+.admin-form-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  margin: 12px 0 20px;
+}
+
+.admin-field {
+  min-width: 0;
+  gap: 7px;
+  text-transform: none;
+}
+
+.admin-field label {
+  font-size: 0.875rem;
+  line-height: 1.4;
+  font-weight: 600;
+  color: #49372b;
+}
+
+.admin-field input,
+.admin-field textarea,
+.admin-field select {
+  min-height: 44px;
+  padding: 11px 13px;
+  border: 1px solid #ded8d0;
+  border-radius: 8px;
+  background: #fff;
+  color: #30251f;
+  font-family: inherit;
+  font-size: 0.9rem;
+  text-align: left;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.admin-field textarea {
+  min-height: 90px;
+  line-height: 1.5;
+}
+
+.admin-field input:focus,
+.admin-field textarea:focus,
+.admin-field select:focus {
+  outline: none;
+  border-color: #a77a4e;
+  box-shadow: 0 0 0 3px rgba(167, 122, 78, 0.12);
+}
+
+/* Buttons */
+.save-button,
+.logout-button,
+.add-link-button,
+.preview-button {
+  min-height: 42px;
+  padding: 10px 17px;
+  margin: 0;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition:
+    background 0.2s,
+    border-color 0.2s;
+}
+
+.save-button {
+  background: #4b2b19;
+}
+
+.save-button:hover {
+  background: #69432d;
+}
+
+.preview-button {
+  border: 1px solid #ded8d0;
+  background: #fff;
+  color: #49372b;
+}
+
+.preview-button:hover {
+  background: #f7f4f0;
+}
+
+/* Photo upload */
+.profile-photo-preview {
+  width: 120px;
+  height: 120px;
+  margin: 10px auto 16px;
+}
+
+.profile-photo-input {
+  max-width: 420px;
+  font-size: 0.85rem;
+}
+
+/* Social links */
+.links-manager {
+  margin-top: 0;
+}
+
+.section-heading {
+  margin-bottom: 12px;
+}
+
+.link-editor {
+  padding: 20px;
+  border-color: #ebe5dd;
+  background: #fcfbf9;
+}
+
+.link-editor-header {
+  font-size: 0.9rem;
+}
+
+.link-actions button {
+  min-height: 34px;
+  font-size: 0.8rem;
+}
+
+/* Visibility options */
+.visibility-options {
+  gap: 12px;
+  margin: 16px 0;
+}
+
+.visibility-option {
+  padding: 13px;
+  font-size: 0.875rem;
+}
+
+/* Status messages */
+.admin-error,
+.admin-success {
+  font-size: 0.85rem;
+  line-height: 1.5;
+}
+
+/* Tablet and mobile */
+@media (max-width: 650px) {
+  .dashboard-page {
+    padding: 22px 14px 40px;
+  }
+
+  .dashboard-header {
+    margin-bottom: 20px;
+  }
+
+  .dashboard-card {
+    padding: 22px 18px;
+    margin-bottom: 18px;
+    border-radius: 12px;
+  }
+
+  .dashboard-card h2 {
+    font-size: 1.15rem;
+  }
+
+  .admin-form-grid {
+    grid-template-columns: 1fr;
+    gap: 15px;
+    margin: 12px 0 18px;
+  }
+
+  .section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .add-link-button {
+    width: 100%;
+  }
+
+  .save-button,
+  .preview-button {
+    width: 100%;
+    margin: 0;
+  }
+
+  .link-editor {
+    padding: 15px;
+  }
+}
+
+/* Small phones */
+@media (max-width: 380px) {
+  .dashboard-page {
+    padding: 16px 10px 30px;
+  }
+
+  .dashboard-card {
+    padding: 18px 14px;
+  }
+
+  .dashboard-card h2 {
+    font-size: 1.05rem;
+  }
+
+  .dashboard-header h1 {
+    font-size: 1.35rem;
+  }
+
+  .link-actions {
+    flex-wrap: wrap;
+  }
+
+  .profile-photo-preview {
+    width: 105px;
+    height: 105px;
+  }
 }
