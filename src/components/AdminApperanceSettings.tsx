@@ -1,26 +1,17 @@
 import type { BusinessCardData } from "../types/business-card";
-
 interface AdminAppearanceSettingsProps {
   data: BusinessCardData;
-
   updateSettings: (
     field: keyof BusinessCardData["settings"],
     value: string,
   ) => void;
   handleSave: () => void;
   saving: boolean;
-  error: string;
-  message: string;
-  fields: {
-    label: string;
-    type?: string;
-    multiline?: boolean;
-  }[];
 }
 function AdminAppearanceSettings({
-  handleSave,
   data,
   updateSettings,
+  handleSave,
   saving,
 }: AdminAppearanceSettingsProps) {
   return (

@@ -376,13 +376,10 @@ function AdminDashboard() {
         fields={fields}
       />
       <AdminAppearanceSettings
-        handleSave={handleSave}
         data={data}
         updateSettings={updateSettings}
+        handleSave={handleSave}
         saving={saving}
-        error={""}
-        message={""}
-        fields={[]}
       />
       <AdminSocialLinks
         updateLink={updateLink}
