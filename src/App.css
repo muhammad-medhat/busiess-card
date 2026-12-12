@@ -266,14 +266,6 @@ a {
   --border: #493d33;
 
   background: var(--background);
-  /* h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    color: var(--text);
-  } */
 }
 
 .page.dark .business-card {
@@ -754,3 +746,5 @@ a {
     width: 100%;
   }
 }
+/*prettier-ignore*/
+h1,h2,h3,h4,h5,h6{color:var(--text)}

@@ -17,6 +17,7 @@ function AdminDashboard() {
   const [uploadingPhoto, setUploadingPhoto] = useState(false);
   const [photoPreview, setPhotoPreview] = useState("");
   const [pendingPhoto, setPendingPhoto] = useState<Blob | null>(null);
+  const [activeSection, setActiveSection] = useState("profile");
 
   useEffect(() => {
     Promise.all([fetch("/api/session"), fetch("/api/data")])
@@ -363,38 +364,78 @@ function AdminDashboard() {
   return (
     <main className="admin-page dashboard-page">
       <AdminHeader handleLogout={handleLogout} />
-      <AdminBusinessProfile
-        data={data}
-        updateProfile={updateProfile}
-        updateSettings={updateSettings}
-        handlePhotoSelection={handlePhotoSelection}
-        handleSave={handleSave}
-        uploadingPhoto={uploadingPhoto}
-        photoPreview={photoPreview}
-        saving={saving}
-        error={error}
-        message={message}
-        fields={fields}
-      />
-      <AdminAppearanceSettings
-        data={data}
-        updateSettings={updateSettings}
-        handleSave={handleSave}
-        saving={saving}
-      />
-      <AdminSocialLinks
-        updateLink={updateLink}
-        deleteLink={deleteLink}
-        sortedLinks={sortedLinks}
-        socialPlatforms={[...socialPlatforms]}
-        moveLink={moveLink}
-        addLink={addLink}
-        handleSave={handleSave}
-        saving={saving}
-        error={error}
-        message={message}
-      />
-      <AdminChangePassword />
+
+      <div className="dashboard-layout">
+        <nav className="dashboard-sidebar">
+          <button
+            className={activeSection === "profile" ? "active" : ""}
+            onClick={() => setActiveSection("profile")}>
+            <span>👤</span> Business Profile
+          </button>
+
+          <button
+            className={activeSection === "appearance" ? "active" : ""}
+            onClick={() => setActiveSection("appearance")}>
+            <span>🎨</span> Appearance
+          </button>
+
+          <button
+            className={activeSection === "social" ? "active" : ""}
+            onClick={() => setActiveSection("social")}>
+            <span>🔗</span> Social Links
+          </button>
+
+          <button
+            className={activeSection === "password" ? "active" : ""}
+            onClick={() => setActiveSection("password")}>
+            <span>🔒</span> Change Password
+          </button>
+        </nav>
+
+        <div className="dashboard-content">
+          {activeSection === "profile" && (
+            <AdminBusinessProfile
+              data={data}
+              updateProfile={updateProfile}
+              updateSettings={updateSettings}
+              handlePhotoSelection={handlePhotoSelection}
+              handleSave={handleSave}
+              uploadingPhoto={uploadingPhoto}
+              photoPreview={photoPreview}
+              saving={saving}
+              error={error}
+              message={message}
+              fields={fields}
+            />
+          )}
+
+          {activeSection === "appearance" && (
+            <AdminAppearanceSettings
+              data={data}
+              updateSettings={updateSettings}
+              handleSave={handleSave}
+              saving={saving}
+            />
+          )}
+
+          {activeSection === "social" && (
+            <AdminSocialLinks
+              updateLink={updateLink}
+              deleteLink={deleteLink}
+              sortedLinks={sortedLinks}
+              socialPlatforms={[...socialPlatforms]}
+              moveLink={moveLink}
+              addLink={addLink}
+              handleSave={handleSave}
+              saving={saving}
+              error={error}
+              message={message}
+            />
+          )}
+
+          {activeSection === "password" && <AdminChangePassword />}
+        </div>
+      </div>
     </main>
   );
 }

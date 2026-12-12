@@ -25,66 +25,9 @@ interface AdminBusinessProfileProps {
   }[];
 }
 
-// const fields: {
-//   label: string;
-//   field: keyof BusinessCardData["profile"];
-//   type?: string;
-//   multiline?: boolean;
-// }[] = [
-//   { label: "Business Name", field: "name" },
-//   { label: "Business Name (Arabic)", field: "nameAr" },
-//   { label: "Title", field: "title" },
-//   { label: "Title (Arabic)", field: "titleAr" },
-//   { label: "Description", field: "bio", multiline: true },
-//   { label: "Description (Arabic)", field: "bioAr", multiline: true },
-//   { label: "Phone", field: "phone", type: "tel" },
-//   { label: "Email", field: "email", type: "email" },
-//   { label: "Address", field: "address" },
-//   { label: "Address (Arabic)", field: "addressAr" },
-// ];
-
-const cardThemes = [
-  {
-    id: "classic",
-    name: "Classic",
-    description: "Warm and traditional",
-    color: "#a77a4e",
-    background: "#f3eee7",
-  },
-  {
-    id: "clean",
-    name: "Clean SaaS",
-    description: "Modern and professional",
-    color: "#2563eb",
-    background: "#f1f5f9",
-  },
-  {
-    id: "dark",
-    name: "Premium Dark",
-    description: "Elegant dark appearance",
-    color: "#d4af37",
-    background: "#171717",
-  },
-  {
-    id: "colorful",
-    name: "Modern Colorful",
-    description: "Vibrant and playful",
-    color: "#8b5cf6",
-    background: "#f5f0ff",
-  },
-  {
-    id: "elegant",
-    name: "Elegant Minimal",
-    description: "Refined neutral appearance",
-    color: "#92704d",
-    background: "#eee9e0",
-  },
-] as const;
-
 function AdminBusinessProfile({
   data,
   updateProfile,
-  updateSettings,
   handlePhotoSelection,
   handleSave,
   uploadingPhoto,
@@ -150,45 +93,7 @@ function AdminBusinessProfile({
           </div>
         ))}
       </div>
-      <div className="theme-options">
-        {cardThemes.map((theme) => (
-          <button
-            key={theme.id}
-            type="button"
-            className={`theme-option ${
-              data.settings.cardTheme === theme.id ? "active" : ""
-            }`}
-            onClick={() => updateSettings("cardTheme", theme.id)}
-            aria-pressed={data.settings.cardTheme === theme.id}>
-            <div
-              className="theme-preview"
-              style={{
-                backgroundColor: theme.background,
-                borderColor: theme.color,
-              }}>
-              <div
-                className="theme-preview-avatar"
-                style={{ backgroundColor: theme.color }}
-              />
-              <div className="theme-preview-heading">
-                <span />
-                <span />
-              </div>
 
-              <div
-                className="theme-preview-link"
-                style={{ backgroundColor: theme.color }}
-              />
-              <div className="theme-preview-link secondary" />
-            </div>
-
-            <div className="theme-option-copy">
-              <strong>{theme.name}</strong>
-              <span>{theme.description}</span>
-            </div>
-          </button>
-        ))}
-      </div>
       {error && <div className="admin-error">{error}</div>}
       {message && <div className="admin-success">{message}</div>}
       <div className="btns">

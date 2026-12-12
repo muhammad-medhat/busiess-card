@@ -8,6 +8,44 @@ interface AdminAppearanceSettingsProps {
   handleSave: () => void;
   saving: boolean;
 }
+const cardThemes = [
+  {
+    id: "classic",
+    name: "Classic",
+    description: "Warm and traditional",
+    color: "#a77a4e",
+    background: "#f3eee7",
+  },
+  {
+    id: "clean",
+    name: "Clean SaaS",
+    description: "Modern and professional",
+    color: "#2563eb",
+    background: "#f1f5f9",
+  },
+  {
+    id: "dark",
+    name: "Premium Dark",
+    description: "Elegant dark appearance",
+    color: "#d4af37",
+    background: "#171717",
+  },
+  {
+    id: "colorful",
+    name: "Modern Colorful",
+    description: "Vibrant and playful",
+    color: "#8b5cf6",
+    background: "#f5f0ff",
+  },
+  {
+    id: "elegant",
+    name: "Elegant Minimal",
+    description: "Refined neutral appearance",
+    color: "#92704d",
+    background: "#eee9e0",
+  },
+] as const;
+
 function AdminAppearanceSettings({
   data,
   updateSettings,
@@ -48,6 +86,45 @@ function AdminAppearanceSettings({
             <option value="dark">Dark</option>
           </select>
         </div>
+      </div>
+      <div className="theme-options">
+        {cardThemes.map((theme) => (
+          <button
+            key={theme.id}
+            type="button"
+            className={`theme-option ${
+              data.settings.cardTheme === theme.id ? "active" : ""
+            }`}
+            onClick={() => updateSettings("cardTheme", theme.id)}
+            aria-pressed={data.settings.cardTheme === theme.id}>
+            <div
+              className="theme-preview"
+              style={{
+                backgroundColor: theme.background,
+                borderColor: theme.color,
+              }}>
+              <div
+                className="theme-preview-avatar"
+                style={{ backgroundColor: theme.color }}
+              />
+              <div className="theme-preview-heading">
+                <span />
+                <span />
+              </div>
+
+              <div
+                className="theme-preview-link"
+                style={{ backgroundColor: theme.color }}
+              />
+              <div className="theme-preview-link secondary" />
+            </div>
+
+            <div className="theme-option-copy">
+              <strong>{theme.name}</strong>
+              <span>{theme.description}</span>
+            </div>
+          </button>
+        ))}
       </div>
 
       <button
