@@ -1,3 +1,6 @@
+body {
+  font-family: "DM Sans", cairo, sans-serif;
+}
 h1 {
   /* font-size: clamp(1.1rem, 4vw + 1rem, 1.5rem); */
   font-size: clamp(1rem, 1.5rem + 3.5vw, 2.5rem);
@@ -10,7 +13,7 @@ h1 {
   justify-content: center;
   padding: 24px;
   background: #f5e6d5;
-  font-family: "DM Sans", sans-serif;
+  /* font-family: "DM Sans", sans-serif; */
   /* display: grid;
   grid-template-areas:
     t t t
@@ -520,7 +523,7 @@ h1 {
   min-height: 100vh;
   padding: 32px 20px 60px;
   background: #f7f5f2;
-  font-family: "DM Sans", sans-serif;
+  /* font-family: "DM Sans", sans-serif; */
   color: #30251f;
 }
 
@@ -785,4 +788,90 @@ h1 {
     width: 105px;
     height: 105px;
   }
+}
+
+/* Change Password Section */
+.dashboard-card {
+  /* border: solid red; */
+}
+.dashboard-card form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.dashboard-card form label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-color, #333);
+}
+
+.dashboard-card form input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid var(--border-color, #ddd);
+  border-radius: 8px;
+  background: var(--input-bg, #fff);
+  color: var(--text-color, #333);
+  font: inherit;
+  font-size: 14px;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.dashboard-card form input:focus {
+  outline: none;
+  border-color: var(--primary-color, #6c63ff);
+  box-shadow: 0 0 0 3px
+    color-mix(in srgb, var(--primary-color, #6c63ff) 15%, transparent);
+}
+
+.dashboard-card form button {
+  align-self: flex-start;
+  min-width: 100%;
+  padding: 11px 22px;
+  border: none;
+  border-radius: 8px;
+  background: var(--primary-color, #6c63ff);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+
+.dashboard-card form button:hover:not(:disabled) {
+  opacity: 0.9;
+  transform: translateY(-1px);
+}
+
+.dashboard-card form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.error-message,
+.success-message {
+  margin: 0;
+  padding: 11px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.error-message {
+  color: #b42318;
+  background: #fef3f2;
+  border: 1px solid #fecdca;
+}
+
+.success-message {
+  color: #027a48;
+  background: #ecfdf3;
+  border: 1px solid #abefc6;
 }

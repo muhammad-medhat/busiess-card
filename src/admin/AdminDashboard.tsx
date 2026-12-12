@@ -6,6 +6,7 @@ import AdminHeader from "../components/AdminHeader";
 import AdminBusinessProfile from "../components/AdminBusinessProfile";
 import AdminAppearanceSettings from "../components/AdminApperanceSettings";
 import AdminSocialLinks from "../components/AdminSocialLinks";
+import AdminChangePassword from "../components/AdminChangePassword";
 
 function AdminDashboard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
@@ -393,6 +394,7 @@ function AdminDashboard() {
         error={error}
         message={message}
       />
+      <AdminChangePassword />
     </main>
   );
 }

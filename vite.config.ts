@@ -16,6 +16,15 @@ export default defineConfig({
       },
     }),
   ],
+  server: {
+    proxy: {
+      "/api": {
+        target: "https://business-card-api.muhammad-medhat.workers.dev",
+        changeOrigin: true,
+        secure: true,
+      },
+    },
+  },
   environments: {
     worker: {
       build: {

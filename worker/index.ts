@@ -1,10 +1,12 @@
 interface Env {
-  ADMIN_PASSWORD: string;
+  // ADMIN_PASSWORD: string;
   SESSION_SECRET: string;
   GITHUB_TOKEN: string;
+  // SETUP_SECRET: string;
 }
 
 const SESSION_DURATION = 24 * 60 * 60;
+const ALLOWED_ORIGINS = ["http://localhost:5173"];
 // --
 const GITHUB_OWNER = "muhammad-medhat";
 const GITHUB_REPO = "business-card-data";
@@ -105,24 +107,48 @@ async function verifySession(token: string, secret: string): Promise<boolean> {
   }
 }
 
-async function passwordsMatch(
-  supplied: string,
-  expected: string,
-): Promise<boolean> {
+async function hashPassword(password: string, salt: string): Promise<string> {
   const encoder = new TextEncoder();
 
-  const [a, b] = await Promise.all([
-    crypto.subtle.digest("SHA-256", encoder.encode(supplied)),
-    crypto.subtle.digest("SHA-256", encoder.encode(expected)),
-  ]);
+  const key = await crypto.subtle.importKey(
+    "raw",
+    encoder.encode(password),
+    "PBKDF2",
+    false,
+    ["deriveBits"],
+  );
 
-  const x = new Uint8Array(a);
-  const y = new Uint8Array(b);
+  const hash = await crypto.subtle.deriveBits(
+    {
+      name: "PBKDF2",
+      salt: encoder.encode(salt),
+      iterations: 100000,
+      hash: "SHA-256",
+    },
+    key,
+    256,
+  );
+
+  return Array.from(new Uint8Array(hash))
+    .map((byte) => byte.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+async function passwordsMatch(
+  supplied: string,
+  storedHash: string,
+  salt: string,
+): Promise<boolean> {
+  const hash = await hashPassword(supplied, salt);
+
+  if (hash.length !== storedHash.length) {
+    return false;
+  }
 
   let difference = 0;
 
-  for (let i = 0; i < x.length; i++) {
-    difference |= x[i] ^ y[i];
+  for (let i = 0; i < hash.length; i++) {
+    difference |= hash.charCodeAt(i) ^ storedHash.charCodeAt(i);
   }
 
   return difference === 0;
@@ -370,8 +396,7 @@ export default {
         message: "Business Card API is running!",
       });
     }
-
-    if (!env.ADMIN_PASSWORD || !env.SESSION_SECRET) {
+    if (!env.SESSION_SECRET || !env.GITHUB_TOKEN) {
       return jsonResponse(
         { success: false, message: "Server authentication is not configured" },
         500,
@@ -414,7 +439,7 @@ export default {
     // Upload or replace the profile photo (admin only)
     if (url.pathname === "/api/profile-photo" && request.method === "POST") {
       // Verify request origin
-      if (request.headers.get("Origin") !== url.origin) {
+      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
         return jsonResponse({ success: false, message: "Invalid origin" }, 403);
       }
 
@@ -498,9 +523,14 @@ export default {
       }
 
       try {
-        const data = await getGitHubData(env.GITHUB_TOKEN);
+        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+          string,
+          unknown
+        >;
 
-        return Response.json(data, {
+        const { auth, ...publicData } = data;
+
+        return Response.json(publicData, {
           headers: {
             "Cache-Control": "no-store",
           },
@@ -518,7 +548,7 @@ export default {
     // Update business card data (admin only)
     if (url.pathname === "/api/data" && request.method === "PUT") {
       // Verify request origin
-      if (request.headers.get("Origin") !== url.origin) {
+      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
         return jsonResponse({ success: false, message: "Invalid origin" }, 403);
       }
 
@@ -565,8 +595,29 @@ export default {
             400,
           );
         }
+        ////////////////////////////////////////////////////////
+        // await updateGitHubData(env.GITHUB_TOKEN, data);
+        // Load existing data to preserve server-side fields such as auth
+        const existingData = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+          string,
+          unknown
+        >;
 
-        await updateGitHubData(env.GITHUB_TOKEN, data);
+        // Update only the business card fields
+        const updatedData: Record<string, unknown> = {
+          ...existingData,
+          profile: card.profile,
+          links: card.links,
+          settings: card.settings,
+        };
+
+        // Update visibility only if it was included in the request
+        if (card.visibility !== undefined) {
+          updatedData.visibility = card.visibility;
+        }
+
+        await updateGitHubData(env.GITHUB_TOKEN, updatedData);
+        ////////////////////////////////////////////////////////
 
         return jsonResponse({
           success: true,
@@ -583,8 +634,12 @@ export default {
     }
     // /---------------------------------------
 
-    if (url.pathname === "/api/login" || url.pathname === "/api/logout") {
-      if (request.headers.get("Origin") !== url.origin) {
+    if (
+      url.pathname === "/api/login" ||
+      url.pathname === "/api/logout" ||
+      url.pathname === "/api/change-password"
+    ) {
+      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
         return jsonResponse({ success: false, message: "Invalid origin" }, 403);
       }
     }
@@ -594,10 +649,29 @@ export default {
       try {
         const body = (await request.json()) as { password?: string };
 
+        if (typeof body.password !== "string" || body.password.length > 256) {
+          return jsonResponse(
+            { success: false, message: "Incorrect password" },
+            401,
+          );
+        }
+
+        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+          string,
+          unknown
+        >;
+
+        const auth = data.auth as Record<string, unknown> | undefined;
+
         if (
-          typeof body.password !== "string" ||
-          body.password.length > 256 ||
-          !(await passwordsMatch(body.password, env.ADMIN_PASSWORD))
+          !auth ||
+          typeof auth.passwordHash !== "string" ||
+          typeof auth.passwordSalt !== "string" ||
+          !(await passwordsMatch(
+            body.password,
+            auth.passwordHash,
+            auth.passwordSalt,
+          ))
         ) {
           return jsonResponse(
             { success: false, message: "Incorrect password" },
@@ -615,10 +689,146 @@ export default {
             "Cache-Control": "no-store",
           },
         );
-      } catch {
+      } catch (error) {
+        console.error("Login failed:", error);
+
         return jsonResponse(
-          { success: false, message: "Invalid request" },
-          400,
+          { success: false, message: "Unable to process login" },
+          500,
+        );
+      }
+    }
+    //End Login
+    // Initial password setup
+    if (url.pathname === "/api/setup-password" && request.method === "POST") {
+      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
+        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
+      }
+
+      try {
+        const body = (await request.json()) as {
+          secret?: string;
+          password?: string;
+        };
+
+        if (body.secret !== env.SETUP_SECRET) {
+          return jsonResponse({ success: false, message: "Unauthorized" }, 401);
+        }
+
+        if (
+          typeof body.password !== "string" ||
+          body.password.length < 4 ||
+          body.password.length > 256
+        ) {
+          return jsonResponse(
+            { success: false, message: "Password must be 12–256 characters" },
+            400,
+          );
+        }
+
+        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+          string,
+          unknown
+        >;
+
+        const auth = data.auth as Record<string, unknown>;
+
+        if (auth.passwordHash) {
+          return jsonResponse(
+            { success: false, message: "Password already configured" },
+            409,
+          );
+        }
+
+        const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+
+        auth.passwordSalt = salt;
+        auth.passwordHash = await hashPassword(body.password, salt);
+
+        await updateGitHubData(env.GITHUB_TOKEN, data);
+
+        return jsonResponse({ success: true, message: "Password configured" });
+      } catch (error) {
+        console.error("Password setup failed:", error);
+        return jsonResponse(
+          { success: false, message: "Password setup failed" },
+          500,
+        );
+      }
+    }
+    // End Initial password setup
+    // Change password
+    if (url.pathname === "/api/change-password" && request.method === "POST") {
+      const token = getCookie(request, cookieName);
+
+      if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
+        return jsonResponse({ success: false, message: "Unauthorized" }, 401);
+      }
+
+      try {
+        const body = (await request.json()) as {
+          currentPassword?: string;
+          newPassword?: string;
+        };
+
+        if (
+          typeof body.currentPassword !== "string" ||
+          typeof body.newPassword !== "string" ||
+          body.newPassword.length < 4 ||
+          body.newPassword.length > 256
+        ) {
+          return jsonResponse(
+            {
+              success: false,
+              message: "New password must be 12–256 characters",
+            },
+            400,
+          );
+        }
+
+        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+          string,
+          unknown
+        >;
+
+        const auth = data.auth as Record<string, unknown>;
+
+        if (
+          typeof auth.passwordHash !== "string" ||
+          typeof auth.passwordSalt !== "string" ||
+          !(await passwordsMatch(
+            body.currentPassword,
+            auth.passwordHash,
+            auth.passwordSalt,
+          ))
+        ) {
+          return jsonResponse(
+            { success: false, message: "Current password is incorrect" },
+            401,
+          );
+        }
+
+        const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join("");
+
+        auth.passwordSalt = salt;
+        auth.passwordHash = await hashPassword(body.newPassword, salt);
+
+        await updateGitHubData(env.GITHUB_TOKEN, data);
+
+        return jsonResponse({
+          success: true,
+          message: "Password changed successfully",
+        });
+      } catch (error) {
+        console.error("Password change failed:", error);
+
+        return jsonResponse(
+          { success: false, message: "Unable to change password" },
+          500,
         );
       }
     }
