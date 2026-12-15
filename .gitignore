@@ -13,6 +13,7 @@ dist-ssr
 *.local
 
 # Editor directories and files
+.vscode
 .vscode/*
 !.vscode/extensions.json
 .idea
@@ -35,4 +36,15 @@ dist-ssr
 # SQLite local databases
 *.sqlite
 *.sqlite3
+
+node_modules/
+dist/
+.dev.vars
+.dev.vars.*
+.env
+.env.*
+.wrangler/
+
 *1
+verify-password.cjs
+password-initializer.htm
