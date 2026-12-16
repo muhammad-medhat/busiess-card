@@ -6,11 +6,29 @@ interface Env {
 }
 
 const SESSION_DURATION = 24 * 60 * 60;
-const ALLOWED_ORIGINS = ["http://localhost:5173"];
+const ALLOWED_ORIGINS = [
+  "http://localhost:5173",
+  "https://muhammad-medhat.github.io",
+];
 // --
 const GITHUB_OWNER = "muhammad-medhat";
 const GITHUB_REPO = "business-card-data";
 const GITHUB_FILE = "data.json";
+
+function getCorsHeaders(request: Request): Headers {
+  const headers = new Headers();
+  const origin = request.headers.get("Origin");
+
+  headers.set("Vary", "Origin");
+
+  if (origin && ALLOWED_ORIGINS.includes(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Methods", "GET, POST, PUT, OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  }
+
+  return headers;
+}
 
 function base64UrlEncode(bytes: Uint8Array): string {
   let binary = "";
@@ -387,480 +405,448 @@ async function getGitHubPhoto(token: string): Promise<Uint8Array | null> {
 
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    const url = new URL(request.url);
-    const cookieName = "business_card_session";
+    const corsHeaders = getCorsHeaders(request);
 
-    if (url.pathname === "/api/health" && request.method === "GET") {
-      return jsonResponse({
-        success: true,
-        message: "Business Card API is running!",
+    // Handle CORS preflight requests
+    if (request.method === "OPTIONS") {
+      const origin = request.headers.get("Origin") || "";
+
+      if (!ALLOWED_ORIGINS.includes(origin)) {
+        return new Response(null, { status: 403 });
+      }
+
+      return new Response(null, {
+        status: 204,
+        headers: corsHeaders,
       });
     }
-    if (!env.SESSION_SECRET || !env.GITHUB_TOKEN) {
+
+    const response = await handleRequest(request, env);
+    const headers = new Headers(response.headers);
+
+    corsHeaders.forEach((value, key) => {
+      headers.set(key, value);
+    });
+
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  },
+};
+
+async function handleRequest(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+
+  const cookieName = "business_card_session";
+
+  if (url.pathname === "/api/health" && request.method === "GET") {
+    return jsonResponse({
+      success: true,
+      message: "Business Card API is running!",
+    });
+  }
+  if (!env.SESSION_SECRET || !env.GITHUB_TOKEN) {
+    return jsonResponse(
+      { success: false, message: "Server authentication is not configured" },
+      500,
+    );
+  }
+
+  // Serve the profile photo publicly
+  if (url.pathname === "/api/profile-photo" && request.method === "GET") {
+    if (!env.GITHUB_TOKEN) {
+      return new Response("GitHub access is not configured", {
+        status: 500,
+      });
+    }
+
+    try {
+      const photo = await getGitHubPhoto(env.GITHUB_TOKEN);
+
+      if (!photo) {
+        return new Response("Profile photo not found", {
+          status: 404,
+        });
+      }
+
+      return new Response(photo, {
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "no-store",
+          "X-Content-Type-Options": "nosniff",
+        },
+      });
+    } catch (error) {
+      console.error("Failed to load profile photo:", error);
+
+      return new Response("Unable to load profile photo", {
+        status: 502,
+      });
+    }
+  }
+
+  // Upload or replace the profile photo (admin only)
+  if (url.pathname === "/api/profile-photo" && request.method === "POST") {
+    // Verify request origin
+    if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
+      return jsonResponse({ success: false, message: "Invalid origin" }, 403);
+    }
+
+    // Verify admin session
+    const token = getCookie(request, cookieName);
+
+    if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
+      return jsonResponse({ success: false, message: "Unauthorized" }, 401);
+    }
+
+    if (!env.GITHUB_TOKEN) {
       return jsonResponse(
-        { success: false, message: "Server authentication is not configured" },
+        { success: false, message: "GitHub access is not configured" },
         500,
       );
     }
 
-    // Serve the profile photo publicly
-    if (url.pathname === "/api/profile-photo" && request.method === "GET") {
-      if (!env.GITHUB_TOKEN) {
-        return new Response("GitHub access is not configured", {
-          status: 500,
-        });
-      }
+    try {
+      // Check content type
+      const contentType = request.headers.get("Content-Type")?.split(";")[0];
 
-      try {
-        const photo = await getGitHubPhoto(env.GITHUB_TOKEN);
-
-        if (!photo) {
-          return new Response("Profile photo not found", {
-            status: 404,
-          });
-        }
-
-        return new Response(photo, {
-          headers: {
-            "Content-Type": "image/jpeg",
-            "Cache-Control": "no-store",
-            "X-Content-Type-Options": "nosniff",
-          },
-        });
-      } catch (error) {
-        console.error("Failed to load profile photo:", error);
-
-        return new Response("Unable to load profile photo", {
-          status: 502,
-        });
-      }
-    }
-
-    // Upload or replace the profile photo (admin only)
-    if (url.pathname === "/api/profile-photo" && request.method === "POST") {
-      // Verify request origin
-      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
-        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
-      }
-
-      // Verify admin session
-      const token = getCookie(request, cookieName);
-
-      if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
-        return jsonResponse({ success: false, message: "Unauthorized" }, 401);
-      }
-
-      if (!env.GITHUB_TOKEN) {
+      if (contentType !== "image/jpeg") {
         return jsonResponse(
-          { success: false, message: "GitHub access is not configured" },
-          500,
+          { success: false, message: "Only JPEG images are supported" },
+          400,
         );
       }
 
-      try {
-        // Check content type
-        const contentType = request.headers.get("Content-Type")?.split(";")[0];
+      // Read and validate image size
+      const bytes = new Uint8Array(await request.arrayBuffer());
 
-        if (contentType !== "image/jpeg") {
-          return jsonResponse(
-            { success: false, message: "Only JPEG images are supported" },
-            400,
-          );
-        }
+      if (bytes.length === 0) {
+        return jsonResponse({ success: false, message: "Empty image" }, 400);
+      }
 
-        // Read and validate image size
-        const bytes = new Uint8Array(await request.arrayBuffer());
-
-        if (bytes.length === 0) {
-          return jsonResponse({ success: false, message: "Empty image" }, 400);
-        }
-
-        if (bytes.length > 1_000_000) {
-          return jsonResponse(
-            { success: false, message: "Image must be smaller than 1 MB" },
-            413,
-          );
-        }
-
-        // Verify JPEG file signature
-        const isJpeg =
-          bytes.length >= 3 &&
-          bytes[0] === 0xff &&
-          bytes[1] === 0xd8 &&
-          bytes[2] === 0xff;
-
-        if (!isJpeg) {
-          return jsonResponse(
-            { success: false, message: "Invalid JPEG image" },
-            400,
-          );
-        }
-
-        // Upload to the private GitHub repository
-        await uploadGitHubPhoto(env.GITHUB_TOKEN, bytes);
-
-        return jsonResponse({
-          success: true,
-          photoUrl: `${url.origin}/api/profile-photo?v=${Date.now()}`,
-        });
-      } catch (error) {
-        console.error("Failed to upload profile photo:", error);
-
+      if (bytes.length > 1_000_000) {
         return jsonResponse(
-          { success: false, message: "Unable to upload profile photo" },
-          502,
+          { success: false, message: "Image must be smaller than 1 MB" },
+          413,
         );
       }
-    }
 
-    // Get public business card data
-    if (url.pathname === "/api/data" && request.method === "GET") {
-      if (!env.GITHUB_TOKEN) {
+      // Verify JPEG file signature
+      const isJpeg =
+        bytes.length >= 3 &&
+        bytes[0] === 0xff &&
+        bytes[1] === 0xd8 &&
+        bytes[2] === 0xff;
+
+      if (!isJpeg) {
         return jsonResponse(
-          { success: false, message: "GitHub access is not configured" },
-          500,
+          { success: false, message: "Invalid JPEG image" },
+          400,
         );
       }
 
-      try {
-        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
-          string,
-          unknown
-        >;
+      // Upload to the private GitHub repository
+      await uploadGitHubPhoto(env.GITHUB_TOKEN, bytes);
 
-        const { auth, ...publicData } = data;
-
-        return Response.json(publicData, {
-          headers: {
-            "Cache-Control": "no-store",
-          },
-        });
-      } catch (error) {
-        console.error("Failed to load GitHub data:", error);
-
-        return jsonResponse(
-          { success: false, message: "Unable to load business card data" },
-          502,
-        );
-      }
-    }
-    // /---------------------------------------
-    // Update business card data (admin only)
-    if (url.pathname === "/api/data" && request.method === "PUT") {
-      // Verify request origin
-      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
-        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
-      }
-
-      // Verify admin session
-      const token = getCookie(request, cookieName);
-
-      if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
-        return jsonResponse({ success: false, message: "Unauthorized" }, 401);
-      }
-
-      try {
-        // Limit request size
-        const contentLength = Number(
-          request.headers.get("Content-Length") || 0,
-        );
-
-        if (contentLength > 100_000) {
-          return jsonResponse(
-            { success: false, message: "Request too large" },
-            413,
-          );
-        }
-
-        const data: unknown = await request.json();
-
-        // Basic data structure validation
-        if (typeof data !== "object" || data === null || Array.isArray(data)) {
-          return jsonResponse({ success: false, message: "Invalid data" }, 400);
-        }
-
-        const card = data as Record<string, unknown>;
-
-        if (
-          typeof card.profile !== "object" ||
-          card.profile === null ||
-          Array.isArray(card.profile) ||
-          !Array.isArray(card.links) ||
-          typeof card.settings !== "object" ||
-          card.settings === null ||
-          Array.isArray(card.settings)
-        ) {
-          return jsonResponse(
-            { success: false, message: "Invalid business card structure" },
-            400,
-          );
-        }
-        ////////////////////////////////////////////////////////
-        // await updateGitHubData(env.GITHUB_TOKEN, data);
-        // Load existing data to preserve server-side fields such as auth
-        const existingData = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
-          string,
-          unknown
-        >;
-
-        // Update only the business card fields
-        const updatedData: Record<string, unknown> = {
-          ...existingData,
-          profile: card.profile,
-          links: card.links,
-          settings: card.settings,
-        };
-
-        // Update visibility only if it was included in the request
-        if (card.visibility !== undefined) {
-          updatedData.visibility = card.visibility;
-        }
-
-        await updateGitHubData(env.GITHUB_TOKEN, updatedData);
-        ////////////////////////////////////////////////////////
-
-        return jsonResponse({
-          success: true,
-          message: "Business card updated successfully",
-        });
-      } catch (error) {
-        console.error("Failed to update GitHub data:", error);
-
-        return jsonResponse(
-          { success: false, message: "Unable to update business card data" },
-          502,
-        );
-      }
-    }
-    // /---------------------------------------
-
-    if (
-      url.pathname === "/api/login" ||
-      url.pathname === "/api/logout" ||
-      url.pathname === "/api/change-password"
-    ) {
-      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
-        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
-      }
-    }
-
-    // Login
-    if (url.pathname === "/api/login" && request.method === "POST") {
-      try {
-        const body = (await request.json()) as { password?: string };
-
-        if (typeof body.password !== "string" || body.password.length > 256) {
-          return jsonResponse(
-            { success: false, message: "Incorrect password" },
-            401,
-          );
-        }
-
-        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
-          string,
-          unknown
-        >;
-
-        const auth = data.auth as Record<string, unknown> | undefined;
-
-        if (
-          !auth ||
-          typeof auth.passwordHash !== "string" ||
-          typeof auth.passwordSalt !== "string" ||
-          !(await passwordsMatch(
-            body.password,
-            auth.passwordHash,
-            auth.passwordSalt,
-          ))
-        ) {
-          return jsonResponse(
-            { success: false, message: "Incorrect password" },
-            401,
-          );
-        }
-
-        const token = await createSession(env.SESSION_SECRET);
-
-        return jsonResponse(
-          { success: true, message: "Login successful" },
-          200,
-          {
-            "Set-Cookie": `${cookieName}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_DURATION}`,
-            "Cache-Control": "no-store",
-          },
-        );
-      } catch (error) {
-        console.error("Login failed:", error);
-
-        return jsonResponse(
-          { success: false, message: "Unable to process login" },
-          500,
-        );
-      }
-    }
-    //End Login
-    // Initial password setup
-    if (url.pathname === "/api/setup-password" && request.method === "POST") {
-      if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
-        return jsonResponse({ success: false, message: "Invalid origin" }, 403);
-      }
-
-      try {
-        const body = (await request.json()) as {
-          secret?: string;
-          password?: string;
-        };
-
-        if (body.secret !== env.SETUP_SECRET) {
-          return jsonResponse({ success: false, message: "Unauthorized" }, 401);
-        }
-
-        if (
-          typeof body.password !== "string" ||
-          body.password.length < 4 ||
-          body.password.length > 256
-        ) {
-          return jsonResponse(
-            { success: false, message: "Password must be 12–256 characters" },
-            400,
-          );
-        }
-
-        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
-          string,
-          unknown
-        >;
-
-        const auth = data.auth as Record<string, unknown>;
-
-        if (auth.passwordHash) {
-          return jsonResponse(
-            { success: false, message: "Password already configured" },
-            409,
-          );
-        }
-
-        const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-          .map((byte) => byte.toString(16).padStart(2, "0"))
-          .join("");
-
-        auth.passwordSalt = salt;
-        auth.passwordHash = await hashPassword(body.password, salt);
-
-        await updateGitHubData(env.GITHUB_TOKEN, data);
-
-        return jsonResponse({ success: true, message: "Password configured" });
-      } catch (error) {
-        console.error("Password setup failed:", error);
-        return jsonResponse(
-          { success: false, message: "Password setup failed" },
-          500,
-        );
-      }
-    }
-    // End Initial password setup
-    // Change password
-    if (url.pathname === "/api/change-password" && request.method === "POST") {
-      const token = getCookie(request, cookieName);
-
-      if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
-        return jsonResponse({ success: false, message: "Unauthorized" }, 401);
-      }
-
-      try {
-        const body = (await request.json()) as {
-          currentPassword?: string;
-          newPassword?: string;
-        };
-
-        if (
-          typeof body.currentPassword !== "string" ||
-          typeof body.newPassword !== "string" ||
-          body.newPassword.length < 4 ||
-          body.newPassword.length > 256
-        ) {
-          return jsonResponse(
-            {
-              success: false,
-              message: "New password must be 12–256 characters",
-            },
-            400,
-          );
-        }
-
-        const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
-          string,
-          unknown
-        >;
-
-        const auth = data.auth as Record<string, unknown>;
-
-        if (
-          typeof auth.passwordHash !== "string" ||
-          typeof auth.passwordSalt !== "string" ||
-          !(await passwordsMatch(
-            body.currentPassword,
-            auth.passwordHash,
-            auth.passwordSalt,
-          ))
-        ) {
-          return jsonResponse(
-            { success: false, message: "Current password is incorrect" },
-            401,
-          );
-        }
-
-        const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)))
-          .map((byte) => byte.toString(16).padStart(2, "0"))
-          .join("");
-
-        auth.passwordSalt = salt;
-        auth.passwordHash = await hashPassword(body.newPassword, salt);
-
-        await updateGitHubData(env.GITHUB_TOKEN, data);
-
-        return jsonResponse({
-          success: true,
-          message: "Password changed successfully",
-        });
-      } catch (error) {
-        console.error("Password change failed:", error);
-
-        return jsonResponse(
-          { success: false, message: "Unable to change password" },
-          500,
-        );
-      }
-    }
-
-    // Logout
-    if (url.pathname === "/api/logout" && request.method === "POST") {
-      return jsonResponse({ success: true, message: "Logged out" }, 200, {
-        "Set-Cookie": `${cookieName}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0`,
-        "Cache-Control": "no-store",
+      return jsonResponse({
+        success: true,
+        photoUrl: `/api/profile-photo?v=${Date.now()}`,
+        // photoUrl: `${url.origin}/api/profile-photo?v=${Date.now()}`,
       });
-    }
+    } catch (error) {
+      console.error("Failed to upload profile photo:", error);
 
-    // Check session
-    if (url.pathname === "/api/session" && request.method === "GET") {
-      const token = getCookie(request, cookieName);
-
-      const authenticated = token
-        ? await verifySession(token, env.SESSION_SECRET)
-        : false;
-
-      return jsonResponse({ authenticated }, 200, {
-        "Cache-Control": "no-store",
-      });
-    }
-
-    if (url.pathname.startsWith("/api/")) {
       return jsonResponse(
-        { success: false, message: "API endpoint not found" },
-        404,
+        { success: false, message: "Unable to upload profile photo" },
+        502,
+      );
+    }
+  }
+
+  // Get public business card data
+  if (url.pathname === "/api/data" && request.method === "GET") {
+    if (!env.GITHUB_TOKEN) {
+      return jsonResponse(
+        { success: false, message: "GitHub access is not configured" },
+        500,
       );
     }
 
-    return new Response("Not found", { status: 404 });
-  },
-};
+    try {
+      const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+        string,
+        unknown
+      >;
+
+      const { auth, ...publicData } = data;
+
+      return Response.json(publicData, {
+        headers: {
+          "Cache-Control": "no-store",
+        },
+      });
+    } catch (error) {
+      console.error("Failed to load GitHub data:", error);
+
+      return jsonResponse(
+        { success: false, message: "Unable to load business card data" },
+        502,
+      );
+    }
+  }
+  // /---------------------------------------
+  // Update business card data (admin only)
+  if (url.pathname === "/api/data" && request.method === "PUT") {
+    // Verify request origin
+    if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
+      return jsonResponse({ success: false, message: "Invalid origin" }, 403);
+    }
+
+    // Verify admin session
+    const token = getCookie(request, cookieName);
+
+    if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
+      return jsonResponse({ success: false, message: "Unauthorized" }, 401);
+    }
+
+    try {
+      // Limit request size
+      const contentLength = Number(request.headers.get("Content-Length") || 0);
+
+      if (contentLength > 100_000) {
+        return jsonResponse(
+          { success: false, message: "Request too large" },
+          413,
+        );
+      }
+
+      const data: unknown = await request.json();
+
+      // Basic data structure validation
+      if (typeof data !== "object" || data === null || Array.isArray(data)) {
+        return jsonResponse({ success: false, message: "Invalid data" }, 400);
+      }
+
+      const card = data as Record<string, unknown>;
+
+      if (
+        typeof card.profile !== "object" ||
+        card.profile === null ||
+        Array.isArray(card.profile) ||
+        !Array.isArray(card.links) ||
+        typeof card.settings !== "object" ||
+        card.settings === null ||
+        Array.isArray(card.settings)
+      ) {
+        return jsonResponse(
+          { success: false, message: "Invalid business card structure" },
+          400,
+        );
+      }
+      ////////////////////////////////////////////////////////
+      // await updateGitHubData(env.GITHUB_TOKEN, data);
+      // Load existing data to preserve server-side fields such as auth
+      const existingData = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+        string,
+        unknown
+      >;
+
+      // Update only the business card fields
+      const updatedData: Record<string, unknown> = {
+        ...existingData,
+        profile: card.profile,
+        links: card.links,
+        settings: card.settings,
+      };
+
+      // Update visibility only if it was included in the request
+      if (card.visibility !== undefined) {
+        updatedData.visibility = card.visibility;
+      }
+
+      await updateGitHubData(env.GITHUB_TOKEN, updatedData);
+      ////////////////////////////////////////////////////////
+
+      return jsonResponse({
+        success: true,
+        message: "Business card updated successfully",
+      });
+    } catch (error) {
+      console.error("Failed to update GitHub data:", error);
+
+      return jsonResponse(
+        { success: false, message: "Unable to update business card data" },
+        502,
+      );
+    }
+  }
+  // /---------------------------------------
+
+  if (
+    url.pathname === "/api/login" ||
+    url.pathname === "/api/logout" ||
+    url.pathname === "/api/change-password"
+  ) {
+    if (!ALLOWED_ORIGINS.includes(request.headers.get("Origin") || "")) {
+      return jsonResponse({ success: false, message: "Invalid origin" }, 403);
+    }
+  }
+
+  // Login
+  if (url.pathname === "/api/login" && request.method === "POST") {
+    try {
+      const body = (await request.json()) as { password?: string };
+
+      if (typeof body.password !== "string" || body.password.length > 256) {
+        return jsonResponse(
+          { success: false, message: "Incorrect password" },
+          401,
+        );
+      }
+
+      const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+        string,
+        unknown
+      >;
+
+      const auth = data.auth as Record<string, unknown> | undefined;
+
+      if (
+        !auth ||
+        typeof auth.passwordHash !== "string" ||
+        typeof auth.passwordSalt !== "string" ||
+        !(await passwordsMatch(
+          body.password,
+          auth.passwordHash,
+          auth.passwordSalt,
+        ))
+      ) {
+        return jsonResponse(
+          { success: false, message: "Incorrect password" },
+          401,
+        );
+      }
+
+      const token = await createSession(env.SESSION_SECRET);
+
+      return jsonResponse({ success: true, message: "Login successful" }, 200, {
+        "Set-Cookie": `${cookieName}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_DURATION}`,
+        "Cache-Control": "no-store",
+      });
+    } catch (error) {
+      console.error("Login failed:", error);
+
+      return jsonResponse(
+        { success: false, message: "Unable to process login" },
+        500,
+      );
+    }
+  }
+  //End Login
+
+  // Change password
+  if (url.pathname === "/api/change-password" && request.method === "POST") {
+    const token = getCookie(request, cookieName);
+
+    if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
+      return jsonResponse({ success: false, message: "Unauthorized" }, 401);
+    }
+
+    try {
+      const body = (await request.json()) as {
+        currentPassword?: string;
+        newPassword?: string;
+      };
+
+      if (
+        typeof body.currentPassword !== "string" ||
+        typeof body.newPassword !== "string" ||
+        body.newPassword.length < 4 ||
+        body.newPassword.length > 256
+      ) {
+        return jsonResponse(
+          {
+            success: false,
+            message: "New password must be 12–256 characters",
+          },
+          400,
+        );
+      }
+
+      const data = (await getGitHubData(env.GITHUB_TOKEN)) as Record<
+        string,
+        unknown
+      >;
+
+      const auth = data.auth as Record<string, unknown>;
+
+      if (
+        typeof auth.passwordHash !== "string" ||
+        typeof auth.passwordSalt !== "string" ||
+        !(await passwordsMatch(
+          body.currentPassword,
+          auth.passwordHash,
+          auth.passwordSalt,
+        ))
+      ) {
+        return jsonResponse(
+          { success: false, message: "Current password is incorrect" },
+          401,
+        );
+      }
+
+      const salt = Array.from(crypto.getRandomValues(new Uint8Array(16)))
+        .map((byte) => byte.toString(16).padStart(2, "0"))
+        .join("");
+
+      auth.passwordSalt = salt;
+      auth.passwordHash = await hashPassword(body.newPassword, salt);
+
+      await updateGitHubData(env.GITHUB_TOKEN, data);
+
+      return jsonResponse({
+        success: true,
+        message: "Password changed successfully",
+      });
+    } catch (error) {
+      console.error("Password change failed:", error);
+
+      return jsonResponse(
+        { success: false, message: "Unable to change password" },
+        500,
+      );
+    }
+  }
+
+  // Logout
+  if (url.pathname === "/api/logout" && request.method === "POST") {
+    return jsonResponse({ success: true, message: "Logged out" }, 200, {
+      "Set-Cookie": `${cookieName}=; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=0`,
+      "Cache-Control": "no-store",
+    });
+  }
+
+  // Check session
+  if (url.pathname === "/api/session" && request.method === "GET") {
+    const token = getCookie(request, cookieName);
+
+    const authenticated = token
+      ? await verifySession(token, env.SESSION_SECRET)
+      : false;
+
+    return jsonResponse({ authenticated }, 200, {
+      "Cache-Control": "no-store",
+    });
+  }
+
+  if (url.pathname.startsWith("/api/")) {
+    return jsonResponse(
+      { success: false, message: "API endpoint not found" },
+      404,
+    );
+  }
+
+  return new Response("Not found", { status: 404 });
+}

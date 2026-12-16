@@ -9,6 +9,7 @@ import ContactActions from "./components/ContactActions";
 import TopControls from "./components/TopControls";
 import SocialLinksSection from "./components/SocialLinksSection";
 import Footer from "./components/Footer";
+import { API_BASE_URL } from "./config/api";
 
 function PublicCard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
@@ -47,7 +48,7 @@ function PublicCard() {
       }
     }
 
-    fetch("/api/data")
+    fetch(`${API_BASE_URL}/api/data`)
       .then((response) => {
         if (!response.ok) {
           throw new Error("Could not load business card data");
@@ -71,7 +72,7 @@ function PublicCard() {
     setPreviewMessage("");
 
     try {
-      const response = await fetch("/api/data", {
+      const response = await fetch(`${API_BASE_URL}/api/data`, {
         method: "PUT",
         headers: {
           "Content-Type": "application/json",

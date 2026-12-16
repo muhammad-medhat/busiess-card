@@ -3,12 +3,12 @@ import { defineConfig } from "vite";
 import { cloudflare } from "@cloudflare/vite-plugin";
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   // devtools: {
   //   // Remove this `apply` property to enable devtools for build as well
   //   apply: "serve",
   // },
-  base: "/busiess-card/",
+  base: command === "build" ? "/busiess-card/" : "/",
   plugins: [
     react(),
     cloudflare({
@@ -33,4 +33,4 @@ export default defineConfig({
       },
     },
   },
-});
+}));

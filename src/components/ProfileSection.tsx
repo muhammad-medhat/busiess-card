@@ -1,3 +1,4 @@
+import { API_BASE_URL } from "../config/api";
 interface ProfileSectionProps {
   name: string;
   title: string;
@@ -12,11 +13,14 @@ function ProfileSection({
   photo,
   isArabic,
 }: ProfileSectionProps) {
+  const photoUrl = photo.startsWith("/api/")
+    ? `${API_BASE_URL}${photo}`
+    : photo;
   return (
     <div className="profile">
-      <a href="/" className="profile-link">
+      <a href={import.meta.env.BASE_URL} className="profile-link">
         {photo ? (
-          <img className="profile-photo" src={photo} alt={name} />
+          <img className="profile-photo" src={photoUrl} alt={name} />
         ) : (
           <div className="profile-placeholder">
             {name.charAt(0).toUpperCase()}
