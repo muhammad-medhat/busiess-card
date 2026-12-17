@@ -1,6 +1,6 @@
 import type { BusinessCardData } from "../types/business-card";
 // import { ROUTES } from "../config/routes";
-// import { API_BASE_URL } from "../config/api";
+import { API_BASE_URL } from "../config/api";
 
 interface AdminBusinessProfileProps {
   data: BusinessCardData;
@@ -39,6 +39,11 @@ function AdminBusinessProfile({
   message,
   fields,
 }: AdminBusinessProfileProps) {
+  const photoUrl = photoPreview || data.profile.photo;
+
+  const resolvedPhotoUrl = photoUrl.startsWith("/api/")
+    ? `${API_BASE_URL}${photoUrl}`
+    : photoUrl;
   return (
     <section className="dashboard-card">
       <h2>Business Profile</h2>
@@ -47,11 +52,10 @@ function AdminBusinessProfile({
       </p>
       <div className="admin-field center">
         <label htmlFor="profile-photo">Profile Photo</label>
-
-        {(photoPreview || data.profile.photo) && (
+        {resolvedPhotoUrl && (
           <img
             className="profile-photo-preview"
-            src={photoPreview || data.profile.photo}
+            src={resolvedPhotoUrl}
             alt="Profile preview"
           />
         )}
