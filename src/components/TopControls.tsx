@@ -1,3 +1,4 @@
+import { ROUTES } from "../config/routes";
 interface TopControlsProps {
   isPreview: boolean;
   previewMessage?: string;
@@ -44,7 +45,8 @@ function TopControls({
         <button
           className="control-button"
           onClick={() => {
-            window.location.href = "/admin/dashboard";
+            // window.location.href = `${API_BASE_URL}/admin/dashboard`;
+            window.location.href = ROUTES.dashboard;
           }}>
           ...
         </button>

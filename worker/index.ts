@@ -190,6 +190,16 @@ function getCookie(request: Request, name: string): string | null {
 
   return cookie ? cookie.substring(name.length + 1) : null;
 }
+function getSessionToken(request: Request, cookieName: string): string | null {
+  const authorization = request.headers.get("Authorization");
+
+  if (authorization !== null) {
+    const match = authorization.match(/^Bearer\s+(\S+)$/i);
+    return match ? match[1] : null;
+  }
+
+  return getCookie(request, cookieName);
+}
 
 async function getGitHubData(token: string): Promise<unknown> {
   //....................... for debugging ......................................
@@ -495,7 +505,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
 
     // Verify admin session
-    const token = getCookie(request, cookieName);
+    const token = getSessionToken(request, cookieName);
 
     if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
       return jsonResponse({ success: false, message: "Unauthorized" }, 401);
@@ -605,7 +615,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
     }
 
     // Verify admin session
-    const token = getCookie(request, cookieName);
+    const token = getSessionToken(request, cookieName);
 
     if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
       return jsonResponse({ success: false, message: "Unauthorized" }, 401);
@@ -728,13 +738,36 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
           401,
         );
       }
-
       const token = await createSession(env.SESSION_SECRET);
 
-      return jsonResponse({ success: true, message: "Login successful" }, 200, {
-        "Set-Cookie": `${cookieName}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_DURATION}`,
-        "Cache-Control": "no-store",
-      });
+      const isProduction =
+        request.headers.get("Origin") === "https://muhammad-medhat.github.io";
+
+      if (isProduction) {
+        return jsonResponse(
+          {
+            success: true,
+            message: "Login successful",
+            token,
+          },
+          200,
+          {
+            "Cache-Control": "no-store",
+          },
+        );
+      }
+
+      return jsonResponse(
+        {
+          success: true,
+          message: "Login successful",
+        },
+        200,
+        {
+          "Set-Cookie": `${cookieName}=${token}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age=${SESSION_DURATION}`,
+          "Cache-Control": "no-store",
+        },
+      );
     } catch (error) {
       console.error("Login failed:", error);
 
@@ -748,7 +781,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
   // Change password
   if (url.pathname === "/api/change-password" && request.method === "POST") {
-    const token = getCookie(request, cookieName);
+    const token = getSessionToken(request, cookieName);
 
     if (!token || !(await verifySession(token, env.SESSION_SECRET))) {
       return jsonResponse({ success: false, message: "Unauthorized" }, 401);
@@ -830,7 +863,7 @@ async function handleRequest(request: Request, env: Env): Promise<Response> {
 
   // Check session
   if (url.pathname === "/api/session" && request.method === "GET") {
-    const token = getCookie(request, cookieName);
+    const token = getSessionToken(request, cookieName);
 
     const authenticated = token
       ? await verifySession(token, env.SESSION_SECRET)

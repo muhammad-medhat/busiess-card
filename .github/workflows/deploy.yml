@@ -35,6 +35,12 @@ jobs:
       - name: Build application
         run: npm run build
 
+      - name: Create admin route entry points
+        run: |
+          mkdir -p dist/client/admin/dashboard
+          cp dist/client/index.html dist/client/admin/index.html
+          cp dist/client/index.html dist/client/admin/dashboard/index.html
+
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
 

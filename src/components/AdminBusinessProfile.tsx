@@ -1,4 +1,6 @@
 import type { BusinessCardData } from "../types/business-card";
+// import { ROUTES } from "../config/routes";
+// import { API_BASE_URL } from "../config/api";
 
 interface AdminBusinessProfileProps {
   data: BusinessCardData;
@@ -96,25 +98,13 @@ function AdminBusinessProfile({
 
       {error && <div className="admin-error">{error}</div>}
       {message && <div className="admin-success">{message}</div>}
-      <div className="btns">
-        <button
-          type="button"
-          className="save-button"
-          onClick={handleSave}
-          disabled={saving}>
-          {saving ? "Saving..." : "Save Changes"}
-        </button>
-
-        <button
-          type="button"
-          className="preview-button"
-          onClick={() => {
-            localStorage.setItem("businessCardPreview", JSON.stringify(data));
-            window.open("/?preview=true", "_blank", "noopener,noreferrer");
-          }}>
-          Preview Unsaved Changes
-        </button>
-      </div>
+      <button
+        type="button"
+        className="save-button"
+        onClick={handleSave}
+        disabled={saving}>
+        {saving ? "Saving..." : "Save Changes"}
+      </button>
     </section>
   );
 }

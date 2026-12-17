@@ -1,4 +1,6 @@
 import type { BusinessCardData } from "../types/business-card";
+import { ROUTES } from "../config/routes";
+
 interface AdminAppearanceSettingsProps {
   data: BusinessCardData;
   updateSettings: (
@@ -52,6 +54,7 @@ function AdminAppearanceSettings({
   handleSave,
   saving,
 }: AdminAppearanceSettingsProps) {
+  console.log("ROUTES", ROUTES);
   return (
     <section className="dashboard-card">
       <h2>Appearance Settings</h2>
@@ -126,14 +129,29 @@ function AdminAppearanceSettings({
           </button>
         ))}
       </div>
+      <div className="btns">
+        <button
+          type="button"
+          className="save-button"
+          onClick={handleSave}
+          disabled={saving}>
+          {saving ? "Saving..." : "Save Appearance Settings"}
+        </button>
 
-      <button
-        type="button"
-        className="save-button"
-        onClick={handleSave}
-        disabled={saving}>
-        {saving ? "Saving..." : "Save Appearance Settings"}
-      </button>
+        <button
+          type="button"
+          className="preview-button"
+          onClick={() => {
+            localStorage.setItem("businessCardPreview", JSON.stringify(data));
+            window.open(
+              `${ROUTES.home}?preview=true`,
+              "_blank",
+              "noopener,noreferrer",
+            );
+          }}>
+          Preview Unsaved Changes
+        </button>
+      </div>
     </section>
   );
 }

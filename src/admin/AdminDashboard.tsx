@@ -1,7 +1,11 @@
+import { ROUTES } from "../config/routes";
 import { useEffect, useState } from "react";
 import type { BusinessCardData } from "../types/business-card";
 import "./Admin.css";
 import { socialPlatforms } from "../components/SocialIcons";
+import { API_BASE_URL } from "../config/api";
+import { getAuthHeaders, clearSessionToken } from "../config/auth";
+//Components...
 import AdminHeader from "../components/AdminHeader";
 import AdminBusinessProfile from "../components/AdminBusinessProfile";
 import AdminAppearanceSettings from "../components/AdminApperanceSettings";
@@ -20,12 +24,18 @@ function AdminDashboard() {
   const [activeSection, setActiveSection] = useState("profile");
 
   useEffect(() => {
-    Promise.all([fetch("/api/session"), fetch("/api/data")])
+    Promise.all([
+      fetch(`${API_BASE_URL}/api/session`, {
+        headers: getAuthHeaders(),
+        credentials: "same-origin",
+      }),
+      fetch(`${API_BASE_URL}/api/data`),
+    ])
       .then(async ([sessionResponse, dataResponse]) => {
         const session = await sessionResponse.json();
 
         if (!session.authenticated) {
-          window.location.replace("/admin");
+          window.location.replace(ROUTES.admin);
           return null;
         }
 
@@ -229,11 +239,11 @@ function AdminDashboard() {
 
       // Upload the selected photo only when Save Changes is clicked.
       if (pendingPhoto) {
-        const photoResponse = await fetch("/api/profile-photo", {
+        const photoResponse = await fetch(`${API_BASE_URL}/api/profile-photo`, {
           method: "POST",
-          headers: {
+          headers: getAuthHeaders({
             "Content-Type": "image/jpeg",
-          },
+          }),
           credentials: "same-origin",
           body: pendingPhoto,
         });
@@ -254,11 +264,11 @@ function AdminDashboard() {
       }
 
       // Save the profile and other changes.
-      const response = await fetch("/api/data", {
+      const response = await fetch(`${API_BASE_URL}/api/data`, {
         method: "PUT",
-        headers: {
+        headers: getAuthHeaders({
           "Content-Type": "application/json",
-        },
+        }),
         credentials: "same-origin",
         body: JSON.stringify(updatedData),
       });
@@ -282,12 +292,14 @@ function AdminDashboard() {
 
   async function handleLogout() {
     try {
-      await fetch("/api/logout", {
+      await fetch(`${API_BASE_URL}/api/logout`, {
         method: "POST",
+        headers: getAuthHeaders(),
         credentials: "same-origin",
       });
     } finally {
-      window.location.replace("/admin");
+      clearSessionToken();
+      window.location.replace(ROUTES.admin);
     }
   }
 

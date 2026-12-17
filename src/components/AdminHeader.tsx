@@ -1,3 +1,4 @@
+import { ROUTES } from "../config/routes";
 function AdminHeader({ handleLogout }: { handleLogout: () => void }) {
   return (
     <header className="dashboard-header">
@@ -5,7 +6,7 @@ function AdminHeader({ handleLogout }: { handleLogout: () => void }) {
         type="button"
         className="logout-button"
         onClick={() => {
-          window.location.href = "/";
+          window.location.href = ROUTES.home;
         }}>
         home
       </button>

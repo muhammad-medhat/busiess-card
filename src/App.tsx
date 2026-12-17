@@ -9,7 +9,9 @@ import ContactActions from "./components/ContactActions";
 import TopControls from "./components/TopControls";
 import SocialLinksSection from "./components/SocialLinksSection";
 import Footer from "./components/Footer";
+import { getAuthHeaders } from "./config/auth";
 import { API_BASE_URL } from "./config/api";
+import { ROUTES } from "./config/routes";
 
 function PublicCard() {
   const [data, setData] = useState<BusinessCardData | null>(null);
@@ -74,16 +76,20 @@ function PublicCard() {
     try {
       const response = await fetch(`${API_BASE_URL}/api/data`, {
         method: "PUT",
-        headers: {
+        headers: getAuthHeaders({
           "Content-Type": "application/json",
-        },
+        }),
+        credentials: "same-origin",
         body: JSON.stringify(data),
       });
 
+      if (response.status === 401) {
+        window.location.href = `${ROUTES.admin}?returnTo=preview`;
+        return;
+      }
+
       if (!response.ok) {
-        throw new Error(
-          "Could not save changes. Please check your admin login.",
-        );
+        throw new Error("Could not save changes.");
       }
 
       localStorage.removeItem("businessCardPreview");
@@ -123,7 +129,8 @@ function PublicCard() {
           <button
             type="button"
             onClick={() => {
-              window.location.href = "/admin/dashboard";
+              // window.location.href = "/admin/dashboard";
+              window.location.href = ROUTES.dashboard;
             }}>
             Back to Dashboard
           </button>
@@ -176,14 +183,15 @@ function PublicCard() {
     </main>
   );
 }
-function App() {
-  const path = window.location.pathname;
 
-  if (path === "/admin") {
+function App() {
+  const path = window.location.pathname.replace(/\/+$/, "");
+
+  if (path === ROUTES.admin) {
     return <AdminLogin />;
   }
 
-  if (path === "/admin/dashboard") {
+  if (path === ROUTES.dashboard) {
     return <AdminDashboard />;
   }
 

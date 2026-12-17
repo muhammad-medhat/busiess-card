@@ -1,5 +1,6 @@
 import { useState } from "react";
-
+import { API_BASE_URL } from "../config/api";
+import { getAuthHeaders } from "../config/auth";
 function AdminChangePassword() {
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -26,9 +27,9 @@ function AdminChangePassword() {
     setSaving(true);
 
     try {
-      const response = await fetch("/api/change-password", {
+      const response = await fetch(`${API_BASE_URL}/api/change-password`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: getAuthHeaders({ "Content-Type": "application/json" }),
         credentials: "same-origin",
         body: JSON.stringify({ currentPassword, newPassword }),
       });
